@@ -3,7 +3,8 @@ import { usePageList, type PageRef } from '@embedpdf/vue/runtime'
 import { useSelection, useSelectionEvent, type TextRange } from '@embedpdf/vue/selection'
 import { useStage } from '@embedpdf/vue/stage'
 import type { AnnotationItem, AnnotationRect } from '@bookorbit/types'
-import { useFileAnnotations } from '../../shared/composables/useFileAnnotations'
+import { createUuid } from '@/lib/uuid'
+import { useFileAnnotations, type FileAnnotationPatch } from '../../shared/composables/useFileAnnotations'
 import { boundingRect, findOverlappingAnnotation, toAnnotationRect, toPdfPosition } from '../lib/pdf-annotation-render'
 
 const DEFAULT_HIGHLIGHT_COLOR = '#FACC15'
@@ -170,6 +171,7 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
     color: string,
     style: string,
     note: string | null,
+    styleId?: number,
   ): Promise<{ ok: boolean; remaining: PendingSelectionPage[] }> {
     const remaining: PendingSelectionPage[] = []
     for (const entry of pendingPages) {
@@ -181,6 +183,7 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
         color,
         style,
         note,
+        ...(styleId !== undefined ? { styleId, clientId: createUuid() } : {}),
       })
       if (!created) remaining.push(entry)
     }
@@ -191,7 +194,7 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
     return pendingSelection.map((entry) => ({ ...entry, rects: entry.rects.map((rect) => ({ ...rect })) }))
   }
 
-  async function applyHighlight(color: string, style: string, note?: string): Promise<boolean> {
+  async function applyHighlight(color: string, style: string, note?: string, styleId?: number): Promise<boolean> {
     if (isSaving.value) return false
     const generation = selectionGeneration
     const annotationId = overlappingAnnotationId.value
@@ -200,11 +203,11 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
     try {
       let ok: boolean
       if (annotationId !== null) {
-        const patch: { color: string; style: string; note?: string } = { color, style }
+        const patch: FileAnnotationPatch = styleId !== undefined ? { styleId } : { color, style }
         if (note !== undefined) patch.note = note
         ok = (await store.update(annotationId, patch)) !== null
       } else {
-        const result = await createFromSelection(pendingPages, color, style, note ?? null)
+        const result = await createFromSelection(pendingPages, color, style, note ?? null, styleId)
         ok = result.ok
         if (generation === selectionGeneration) pendingSelection = result.remaining
       }
@@ -215,6 +218,13 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
     } finally {
       isSaving.value = false
     }
+  }
+
+  /** autosave for the note of an existing highlight; resolves false when it failed. */
+  async function autosaveNote(note: string): Promise<boolean> {
+    const annotationId = overlappingAnnotationId.value
+    if (annotationId === null) return false
+    return (await store.update(annotationId, { note })) !== null
   }
 
   function openNoteDialog() {
@@ -299,6 +309,7 @@ export function usePdfHighlights({ bookId, fileId }: UsePdfHighlightsOptions) {
     applyHighlight,
     openNoteDialog,
     saveNote,
+    autosaveNote,
     cancelNoteDialog,
     dismissPopup,
     retryLoad,

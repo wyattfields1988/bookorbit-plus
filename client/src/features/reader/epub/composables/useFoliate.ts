@@ -2,7 +2,7 @@ import { onUnmounted, ref } from 'vue'
 import { api, getAccessToken } from '@/lib/api'
 import { i18n } from '@/i18n'
 import { useFoliateAnnotations } from './useFoliateAnnotations'
-import { useFoliateSelection } from './useFoliateSelection'
+import { useFoliateSelection, type PopupPosition } from './useFoliateSelection'
 import { useFoliateInput } from './useFoliateInput'
 import { ensureMediaOverlayActiveClass } from '../../media-overlay/lib/media-overlay-highlight'
 import { scalePublisherFontSizes } from '../lib/publisher-font-sizes'
@@ -114,9 +114,9 @@ export function useFoliate(
   const isFixedLayout = ref(false)
   const hasMediaOverlay = ref(false)
 
-  let onAnnotationClick: ((cfi: string, popupPosition: { x: number; y: number; showBelow: boolean }) => void) | null = null
+  let onAnnotationClick: ((cfi: string, popupPosition: PopupPosition) => void) | null = null
 
-  function setAnnotationClickHandler(fn: (cfi: string, popupPosition: { x: number; y: number; showBelow: boolean }) => void) {
+  function setAnnotationClickHandler(fn: (cfi: string, popupPosition: PopupPosition) => void) {
     onAnnotationClick = fn
   }
 
@@ -254,7 +254,7 @@ export function useFoliate(
         const y = showBelow ? selectionBottom + 10 : selectionTop - 50
         const clampedX = Math.max(100, Math.min(x, window.innerWidth - 150))
 
-        onAnnotationClick(detail.value as string, { x: clampedX, y, showBelow })
+        onAnnotationClick(detail.value as string, { x: clampedX, y, showBelow, anchorTop: selectionTop, anchorBottom: selectionBottom })
       })
 
       view.addEventListener('relocate', (e: Event) => {
@@ -440,10 +440,15 @@ export function useFoliate(
     getChapters: (): unknown[] => getViewEl()?.book?.toc ?? [],
     getRenderer: (): FoliateRenderer | null => getViewEl()?.renderer ?? null,
     getLocationContext: (target: string): Promise<FoliateLocationContext> => getLocationContext(target),
-    addAnnotation: (cfi: string, color = '#FACC15', style = 'highlight') => annotations.addAnnotation(viewRef.value, cfi, color, style),
-    addAnnotations: (anns: { cfi: string; color: string; style: string }[]) => annotations.addAnnotations(viewRef.value, anns),
+    addAnnotation: (cfi: string, color = '#FACC15', style = 'highlight', styleId: number | null = null) =>
+      annotations.addAnnotation(viewRef.value, cfi, color, style, styleId),
+    addAnnotations: (anns: { cfi: string; color: string; style: string; styleId?: number | null }[]) =>
+      annotations.addAnnotations(viewRef.value, anns),
     deleteAnnotation: (cfi: string) => annotations.deleteAnnotation(viewRef.value, cfi),
-    redrawAnnotation: (cfi: string, color: string, style: string) => annotations.redrawAnnotation(viewRef.value, cfi, color, style),
+    redrawAnnotation: (cfi: string, color: string, style: string, styleId: number | null = null) =>
+      annotations.redrawAnnotation(viewRef.value, cfi, color, style, styleId),
+    redrawStyledAnnotations: () => annotations.redrawStyled(viewRef.value),
+    setSimpleHighlights: (on: boolean) => annotations.setSimpleHighlights(viewRef.value, on),
     setTextSelectedHandler: selection.setHandler,
     setSelectionInteractionStartHandler: selection.setInteractionStartHandler,
     setAnnotationClickHandler,

@@ -3,7 +3,7 @@ import type { SelectionDetail } from './useFoliateSelection'
 
 export function useReaderSelection() {
   const visible = ref(false)
-  const position = ref({ x: 0, y: 0 })
+  const position = ref<{ x: number; y: number; anchorTop?: number; anchorBottom?: number }>({ x: 0, y: 0 })
   const showBelow = ref(false)
   const text = ref('')
   const cfi = ref<string | null>(null)
@@ -16,7 +16,8 @@ export function useReaderSelection() {
     text.value = detail.text
     cfi.value = detail.cfi ?? null
     selectionRange.value = detail.range ?? null
-    position.value = { x: detail.popupPosition.x, y: detail.popupPosition.y }
+    const { x, y, anchorTop, anchorBottom } = detail.popupPosition
+    position.value = { x, y, anchorTop, anchorBottom }
     showBelow.value = detail.popupPosition.showBelow
     overlappingAnnotationId.value = overlappingId
     visible.value = true

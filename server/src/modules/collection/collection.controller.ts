@@ -25,6 +25,7 @@ import { OptionalIntQueryPipe } from '../../common/pipes/optional-int-query.pipe
 import { BookQueryPipe, JumpBucketsQueryPipe } from '../book/pipes/book-query.pipe';
 import { CollectionBooksDto } from './dto/collection-books.dto';
 import { CreateCollectionDto } from './dto/create-collection.dto';
+import { MoveCollectionBookDto } from './dto/move-collection-book.dto';
 import { ReorderCollectionsDto } from './dto/reorder-collections.dto';
 import { UpdateCollectionDto } from './dto/update-collection.dto';
 import { CollectionService } from './collection.service';
@@ -156,6 +157,18 @@ export class CollectionController {
   })
   removeBooks(@Param('id', ParseIntPipe) id: number, @Body() dto: CollectionBooksDto, @CurrentUser() user: RequestUser) {
     return this.collectionService.removeBooks(id, dto, user);
+  }
+
+  @Post(':id/books/move')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Auditable({
+    action: AuditAction.CollectionUpdate,
+    resource: AuditResource.Collection,
+    getResourceId: (req) => parseInt(req.params['id'] as string, 10),
+    description: (req) => `Reordered books in collection #${req.params['id']}`,
+  })
+  moveBook(@Param('id', ParseIntPipe) id: number, @Body() dto: MoveCollectionBookDto, @CurrentUser() user: RequestUser) {
+    return this.collectionService.moveBook(id, dto, user);
   }
 
   @Get(':id/books')

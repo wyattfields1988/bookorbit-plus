@@ -4,6 +4,7 @@ const DOUBLE_CLICK_MS = 300
 const ANNOTATION_CLICK_SUPPRESSION_MS = DOUBLE_CLICK_MS + 100
 const SWIPE_THRESHOLD = 50
 const TAP_MOVEMENT_THRESHOLD = 10
+const READER_SHORTCUT_KEYS = new Set(['Escape', 't', 's', 'b', 'f', 'm', 'a', '?', 'Home', 'End'])
 
 interface FoliateInputView {
   prev?: () => void
@@ -185,6 +186,7 @@ export function useFoliateInput(
 
     // Keep keyboard navigation active when focus moves into the EPUB iframe.
     doc.addEventListener('keydown', handleKeydown)
+    doc.addEventListener('keydown', forwardStyleShortcut)
 
     doc.addEventListener(
       'mousedown',
@@ -353,6 +355,19 @@ export function useFoliateInput(
         onMiddleTap?.()
       }
     }
+  }
+
+  // number keys apply favourite highlight styles; the selection lives in the iframe, so pass
+  // just those keys up to the app, which decides whether a popup is open to receive them.
+  // The reader's own shortcuts (Escape, panels, modes, start and end) are passed up the same way, so
+  // they keep working while the book page has keyboard focus.
+  function forwardStyleShortcut(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+    const isStyleKey = /^[1-9]$/.test(e.key) && !e.shiftKey
+    if (!isStyleKey && !READER_SHORTCUT_KEYS.has(e.key)) return
+    const forwarded = new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true })
+    document.dispatchEvent(forwarded)
+    if (forwarded.defaultPrevented) e.preventDefault()
   }
 
   function handleKeydown(e: KeyboardEvent) {

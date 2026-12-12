@@ -120,7 +120,7 @@ describe('useReaderState', () => {
     expect(renderer.setAttribute).toHaveBeenCalledWith('gap', '12%')
     expect(renderer.setAttribute).toHaveBeenCalledWith('max-inline-size', `${state.maxInlineSize.value}px`)
     expect(renderer.setAttribute).toHaveBeenCalledWith('max-block-size', `${state.maxBlockSize.value}px`)
-    expect(renderer.setAttribute).toHaveBeenCalledWith('margin', '40px')
+    expect(renderer.setAttribute).toHaveBeenCalledWith('margin', '32px')
     expect(renderer.setAttribute).toHaveBeenCalledWith('flow', 'paginated')
     expect(renderer.removeAttribute).not.toHaveBeenCalledWith('margin')
     expect(renderer.setStyles).toHaveBeenCalledTimes(1)
@@ -155,7 +155,7 @@ describe('useReaderState', () => {
     state.applyToRenderer(renderer, { flow: 'paginated' })
 
     expect(state.flow.value).toBe('scrolled')
-    expect(renderer.setAttribute).toHaveBeenCalledWith('margin', '40px')
+    expect(renderer.setAttribute).toHaveBeenCalledWith('margin', '32px')
     expect(renderer.setAttribute).toHaveBeenCalledWith('flow', 'paginated')
     expect(renderer.removeAttribute).not.toHaveBeenCalledWith('margin')
   })

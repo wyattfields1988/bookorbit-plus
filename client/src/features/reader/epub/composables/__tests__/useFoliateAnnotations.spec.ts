@@ -8,7 +8,7 @@ describe('useFoliateAnnotations', () => {
 
     anns.addAnnotation(view, 'epubcfi(/6/2)', '#38BDF8', 'underline')
 
-    expect(anns.annotationStyleMap.get('epubcfi(/6/2)')).toEqual({ color: '#38BDF8', style: 'underline' })
+    expect(anns.annotationStyleMap.get('epubcfi(/6/2)')).toEqual({ color: '#38BDF8', style: 'underline', styleId: null })
     expect(view.addAnnotation).toHaveBeenCalledWith({ value: 'epubcfi(/6/2)' })
   })
 
@@ -28,7 +28,7 @@ describe('useFoliateAnnotations', () => {
     expect(view.addAnnotation).toHaveBeenCalledTimes(2)
     expect(view.deleteAnnotation).toHaveBeenCalledWith({ value: 'epubcfi(/6/4)' })
     expect(anns.annotationStyleMap.has('epubcfi(/6/4)')).toBe(false)
-    expect(anns.annotationStyleMap.get('epubcfi(/6/6)')).toEqual({ color: '#FB923C', style: 'strikethrough' })
+    expect(anns.annotationStyleMap.get('epubcfi(/6/6)')).toEqual({ color: '#FB923C', style: 'strikethrough', styleId: null })
   })
 
   it('redraws an existing annotation by deleting then re-adding it with updated style metadata', () => {
@@ -43,7 +43,7 @@ describe('useFoliateAnnotations', () => {
 
     anns.redrawAnnotation(view, 'epubcfi(/6/4)', '#38BDF8', 'underline')
 
-    expect(anns.annotationStyleMap.get('epubcfi(/6/4)')).toEqual({ color: '#38BDF8', style: 'underline' })
+    expect(anns.annotationStyleMap.get('epubcfi(/6/4)')).toEqual({ color: '#38BDF8', style: 'underline', styleId: null })
     expect(view.deleteAnnotation).toHaveBeenCalledWith({ value: 'epubcfi(/6/4)' })
     expect(view.addAnnotation).toHaveBeenCalledWith({ value: 'epubcfi(/6/4)' })
     expect(view.deleteAnnotation.mock.invocationCallOrder[0]!).toBeLessThan(view.addAnnotation.mock.invocationCallOrder[0]!)
@@ -89,5 +89,36 @@ describe('useFoliateAnnotations', () => {
     const node = drawer(rects, { color: '#FB923C' })
     expect(node.tagName.toLowerCase()).toBe('g')
     expect(node.getAttribute('fill')).toBe('#FB923C')
+  })
+
+  it('draws styled highlights as plain tint and underline marks while Simple highlights is on', () => {
+    const view = {
+      addAnnotation: vi.fn<(arg: { value: string }) => void>(),
+      deleteAnnotation: vi.fn<(arg: { value: string }) => void>(),
+    }
+    const anns = useFoliateAnnotations()
+    const draw = vi.fn<(drawer: unknown, options: { color?: string }) => void>()
+    anns.addAnnotation(view, 'epubcfi(/6/20)', '#A855F7', 'highlight', 9)
+
+    anns.setSimpleHighlights(view, true)
+    expect(view.deleteAnnotation).toHaveBeenCalledWith({ value: 'epubcfi(/6/20)' })
+
+    anns.handleDrawAnnotationEvent(new CustomEvent('draw-annotation', { detail: { draw, annotation: { value: 'epubcfi(/6/20)' } } }))
+    expect(draw).toHaveBeenCalledWith(expect.any(Function), { color: '#A855F7' })
+    const drawer = draw.mock.calls[0]?.[0] as (rects: DOMRectList, opts?: { color?: string }) => SVGElement
+    const node = drawer([{ left: 0, top: 0, bottom: 10, width: 20, height: 10 }] as unknown as DOMRectList, { color: '#A855F7' })
+    expect(node.querySelectorAll('rect')).toHaveLength(2)
+  })
+
+  it('leaves plain highlights untouched by Simple highlights', () => {
+    const anns = useFoliateAnnotations()
+    const draw = vi.fn<(drawer: unknown, options: { color?: string }) => void>()
+    anns.addAnnotation(null, 'epubcfi(/6/22)', '#FB923C', 'strikethrough')
+    anns.setSimpleHighlights(null, true)
+
+    anns.handleDrawAnnotationEvent(new CustomEvent('draw-annotation', { detail: { draw, annotation: { value: 'epubcfi(/6/22)' } } }))
+    const drawer = draw.mock.calls[0]?.[0] as (rects: DOMRectList, opts?: { color?: string }) => SVGElement
+    const node = drawer([{ left: 0, top: 0, bottom: 10, width: 20, height: 10 }] as unknown as DOMRectList, { color: '#FB923C' })
+    expect(node.querySelectorAll('rect')).toHaveLength(1)
   })
 })

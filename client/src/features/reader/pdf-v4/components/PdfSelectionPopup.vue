@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Copy, FileText, Highlighter, Trash2 } from '@lucide/vue'
 import { ANNOTATION_HIGHLIGHT_COLORS } from '@bookorbit/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copyToClipboard } from '@/lib/clipboard'
+import HighlightStyleChips from '@/features/highlight-styles/components/HighlightStyleChips.vue'
+import { useHighlightStyles, type HighlightStyleWithCount } from '@/features/highlight-styles/composables/useHighlightStyles'
+import { useHighlightStyleShortcuts } from '@/features/highlight-styles/composables/useHighlightStyleShortcuts'
 
 const { t } = useI18n()
 
@@ -17,7 +20,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   copy: []
-  highlight: [color: string, style: string]
+  highlight: [color: string, style: string, styleId?: number]
   note: []
   deleteAnnotation: [id: number]
   dismiss: []
@@ -43,6 +46,20 @@ function handleHighlightClick() {
     showColorPicker.value = true
   }
 }
+
+const highlightStyles = useHighlightStyles()
+
+function applyStyle(style: HighlightStyleWithCount) {
+  if (props.disabled) return
+  emit('highlight', style.fallbackColor, style.fallbackStyle, style.id)
+  highlightStyles.markUsed(style.id)
+  showColorPicker.value = false
+}
+
+useHighlightStyleShortcuts(
+  computed(() => props.visible && !props.disabled),
+  applyStyle,
+)
 
 function applyHighlight(color: string, style: string) {
   selectedColor.value = color
@@ -82,7 +99,7 @@ async function handleCopy() {
 </script>
 
 <template>
-  <div v-if="visible" class="pointer-events-auto select-none" @mousedown.stop @pointerdown.stop>
+  <div v-if="visible" class="pointer-events-auto select-none" data-reader-touch @mousedown.stop @pointerdown.stop>
     <div class="flex flex-col gap-1 rounded-lg border border-border bg-card p-1.5 text-card-foreground shadow-xl">
       <div class="flex gap-1">
         <Tooltip v-if="props.selectedText">
@@ -146,6 +163,7 @@ async function handleCopy() {
       </div>
 
       <div v-if="showColorPicker" class="space-y-1.5 border-t border-border pt-1.5">
+        <HighlightStyleChips @apply="applyStyle" />
         <div class="flex gap-1 px-0.5">
           <button
             v-for="c in colors"

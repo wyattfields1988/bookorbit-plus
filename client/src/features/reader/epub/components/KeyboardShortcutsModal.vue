@@ -3,9 +3,18 @@ import { computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Info, Keyboard, X } from '@lucide/vue'
 import { useLegalNotices } from '@/components/legal/useLegalNotices'
+import { useHighlightStyles } from '@/features/highlight-styles/composables/useHighlightStyles'
 
 const { t } = useI18n()
 const { openLegalNotices } = useLegalNotices()
+const { favoriteStyles } = useHighlightStyles()
+
+// favourite highlight styles with a number key, applied to selected text.
+const styleShortcuts = computed(() => {
+  const numbered = favoriteStyles.value.filter((style) => style.shortcut !== null)
+  if (numbered.length === 0) return [{ key: '1-9', description: t('reader.shortcuts.applyFavoriteStyle') }]
+  return numbered.map((style) => ({ key: String(style.shortcut), description: t('reader.shortcuts.applyStyle', { name: style.name }) }))
+})
 
 const emit = defineEmits<{
   close: []
@@ -35,8 +44,10 @@ const shortcutGroups = computed(() => [
       { key: 'b', description: t('reader.shortcuts.toggleBookmark') },
       { key: 'f', description: t('reader.shortcuts.toggleFullscreen') },
       { key: 'm', description: t('reader.shortcuts.cycleFooterMode') },
+      { key: 'a', description: t('reader.shortcuts.toggleMode') },
     ],
   },
+  { title: t('reader.shortcuts.groups.highlighting'), shortcuts: styleShortcuts.value },
 ])
 
 function onKeyDown(e: KeyboardEvent) {

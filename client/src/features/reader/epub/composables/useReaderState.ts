@@ -297,8 +297,10 @@ export function useReaderState() {
     renderer.setAttribute('gap', `${s.gap * 100}%`)
     renderer.setAttribute('max-inline-size', `${s.maxInlineSize}px`)
     renderer.setAttribute('max-block-size', `${s.maxBlockSize}px`)
+    // The bars have their own bands outside the reading area; this margin only holds the page's
+    // running chapter title and page number.
     if (rendererFlow === 'paginated') {
-      renderer.setAttribute('margin', '40px')
+      renderer.setAttribute('margin', '32px')
     } else {
       renderer.removeAttribute('margin')
     }

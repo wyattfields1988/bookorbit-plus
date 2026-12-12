@@ -2,6 +2,7 @@ import { mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/i18n'
 import SelectionPopup from '../SelectionPopup.vue'
+import { resetHighlightStyles, useHighlightStyles } from '@/features/highlight-styles/composables/useHighlightStyles'
 
 const globalStubs = {
   stubs: {
@@ -190,5 +191,68 @@ describe('SelectionPopup', () => {
     await deleteButton?.trigger('click')
 
     expect(withDelete.emitted('deleteAnnotation')?.[0]).toEqual([55])
+  })
+
+  describe('highlight styles', () => {
+    beforeEach(() => {
+      resetHighlightStyles()
+    })
+
+    function preloadStyles() {
+      const store = useHighlightStyles()
+      store.palettes.value = [{ id: 3, clientId: 'p', name: 'Research', sortPosition: 0, version: 1, createdAt: '', updatedAt: '', deletedAt: null }]
+      store.styles.value = [
+        {
+          id: 7,
+          clientId: 's',
+          paletteId: 3,
+          name: 'Plot clue',
+          definition: { schemaVersion: 1, layers: [{ type: 'fill', color: '#F4A340', opacity: 0.3 }] },
+          fallbackColor: '#F4A340',
+          fallbackStyle: 'highlight',
+          isFavorite: false,
+          shortcut: null,
+          sortPosition: 0,
+          version: 1,
+          createdAt: '',
+          updatedAt: '',
+          deletedAt: null,
+        },
+      ]
+      store.loaded.value = true
+    }
+
+    it("offers the reader's styles first and applies one with a single tap", async () => {
+      preloadStyles()
+      const wrapper = mountPopup()
+
+      await getButtonByName(wrapper, 'Highlight').trigger('click')
+      const chips = wrapper.findAll('[data-testid="selection-style"]')
+      expect(chips.map((chip) => chip.attributes('title'))).toEqual(['Plot clue'])
+      await chips[0]!.trigger('click')
+
+      expect(wrapper.emitted('highlight')?.[0]).toEqual(['#F4A340', 'highlight', 7])
+    })
+
+    it('shows no styles row when the reader has none', async () => {
+      useHighlightStyles().loaded.value = true
+      const wrapper = mountPopup()
+
+      await getButtonByName(wrapper, 'Highlight').trigger('click')
+
+      expect(wrapper.find('[data-testid="selection-styles"]').exists()).toBe(false)
+    })
+  })
+
+  it('opens with the style chips showing in Annotation mode', async () => {
+    const wrapper = mountPopup({ visible: false, stylesOpen: true })
+    await wrapper.setProps({ visible: true })
+    expect(wrapper.findAll('button').some((button) => button.text() === 'Apply')).toBe(true)
+  })
+
+  it('opens compact in Reading mode', async () => {
+    const wrapper = mountPopup({ visible: false })
+    await wrapper.setProps({ visible: true })
+    expect(wrapper.findAll('button').some((button) => button.text() === 'Apply')).toBe(false)
   })
 })

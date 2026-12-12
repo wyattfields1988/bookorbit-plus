@@ -6,6 +6,8 @@ export interface FileAnnotationPatch {
   note?: string | null
   color?: string
   style?: string
+  /** A reusable highlight style; the server fills color/style from its fallback. */
+  styleId?: number | null
 }
 
 interface CreateFileAnnotationBase {
@@ -14,6 +16,8 @@ interface CreateFileAnnotationBase {
   color: string
   style: string
   note?: string | null
+  styleId?: number
+  clientId?: string
 }
 
 /** A PDF highlight carries its geometry; a comic or DjVu page note carries only its page. */

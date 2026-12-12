@@ -68,10 +68,15 @@ const SHELF_KEY_BY_TYPE: Record<ScrollerType, string> = {
   'up-next-in-series': 'upNextInSeries',
   random: 'random',
   'smart-scope': 'smartScope',
+  collection: 'collection',
 }
 
 function smartScopeShelf(overrides: Partial<ScrollerConfig> = {}): ScrollerConfig {
   return { id: '1', type: 'smart-scope', label: 'Unread Favorites', enabled: true, order: 1, limit: 20, rows: 1, smartScopeId: 42, ...overrides }
+}
+
+function collectionShelf(overrides: Partial<ScrollerConfig> = {}): ScrollerConfig {
+  return { id: '1', type: 'collection', label: 'Classic Science Fiction', enabled: true, order: 1, limit: 20, rows: 1, collectionId: 7, ...overrides }
 }
 
 beforeEach(async () => {
@@ -165,9 +170,10 @@ describe('useDashboardLabels', () => {
 
       await setI18nLocale('pt')
 
+      // A name not yet translated falls back to English, which the locale validator allows.
       for (const type of SCROLLER_TYPES) {
         const key = SHELF_KEY_BY_TYPE[type]
-        expect(shelfTypeName(type), `shelf name for ${type}`).toBe(CATALOGS.pt.shelfNames[key])
+        expect(shelfTypeName(type), `shelf name for ${type}`).toBe(CATALOGS.pt.shelfNames[key] ?? CATALOGS.en.shelfNames[key])
       }
     })
   })
@@ -195,6 +201,23 @@ describe('useDashboardLabels', () => {
         const stored: ScrollerConfig = { id: '1', type, label: 'Stale Stored Label', enabled: true, order: 1, limit: 20, rows: 1 }
         expect(shelfTitle(stored), `shelf title for ${type}`).toBe(shelfTypeName(type))
       }
+    })
+
+    it('keeps the user-authored collection name untranslated', async () => {
+      const { shelfTitle } = mountComposable()
+      const shelf = collectionShelf({ label: '  Classic Science Fiction ' })
+
+      expect(shelfTitle(shelf)).toBe('Classic Science Fiction')
+
+      await setI18nLocale('pt')
+
+      expect(shelfTitle(shelf)).toBe('Classic Science Fiction')
+    })
+
+    it('falls back to the generic collection name when a collection shelf references no collection', () => {
+      const { shelfTitle, shelfTypeName } = mountComposable()
+
+      expect(shelfTitle(collectionShelf({ collectionId: undefined }))).toBe(shelfTypeName('collection'))
     })
 
     it('keeps the user-authored smart scope name untranslated', async () => {

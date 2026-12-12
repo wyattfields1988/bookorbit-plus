@@ -4,6 +4,8 @@ import { useRoute, type RouteLocationNormalizedLoaded, type RouteLocationRaw } f
 import {
   Activity,
   BarChart3,
+  BookMarked,
+  NotebookPen,
   BookPlus,
   Highlighter,
   History,
@@ -265,6 +267,22 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     to: { name: 'annotations' },
     isActive: (route) => route.name === 'annotations',
     badge: browseBadge('annotations'),
+  },
+  {
+    id: 'notes',
+    labelKey: 'components.sidebar.notes',
+    icon: NotebookPen,
+    zone: 'reading',
+    to: { name: 'notes' },
+    isActive: (route) => route.name === 'notes',
+  },
+  {
+    id: 'notebooks',
+    labelKey: 'components.sidebar.notebooks',
+    icon: BookMarked,
+    zone: 'reading',
+    to: { name: 'notebooks' },
+    isActive: (route) => route.name === 'notebooks' || route.name === 'notebook-detail' || route.name === 'note-editor',
   },
 ]
 

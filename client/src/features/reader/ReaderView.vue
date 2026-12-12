@@ -5,7 +5,7 @@ import { useLocalStorage } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { useFoliate, type RelocateDetail } from './epub/composables/useFoliate'
-import type { SelectionDetail } from './epub/composables/useFoliateSelection'
+import type { PopupPosition, SelectionDetail } from './epub/composables/useFoliateSelection'
 import { useReaderProgress, type NewerPosition } from './shared/composables/useReaderProgress'
 import { useReadingSession } from './shared/composables/useReadingSession'
 import { useReaderPageTitle } from './shared/composables/useReaderPageTitle'
@@ -17,6 +17,7 @@ import { useWakeLock } from './shared/composables/useWakeLock'
 import { useFullscreen } from './shared/composables/useFullscreen'
 import { useBookmarks } from './epub/composables/useBookmarks'
 import { useAnnotations } from './epub/composables/useAnnotations'
+import { useHighlightStyles } from '@/features/highlight-styles/composables/useHighlightStyles'
 import { useReaderAnnotationActions } from './epub/composables/useReaderAnnotationActions'
 import { useReaderMarksRefresh } from './epub/composables/useReaderMarksRefresh'
 import { useToc } from './epub/composables/useToc'
@@ -40,6 +41,12 @@ import TtsResumePrompt from '@/features/tts/components/TtsResumePrompt.vue'
 import ReaderHeader from './epub/components/ReaderHeader.vue'
 import ReaderFooter from './epub/components/ReaderFooter.vue'
 import ReaderSidebar from './epub/components/ReaderSidebar.vue'
+import ReaderNotesPanel from './epub/components/ReaderNotesPanel.vue'
+import ReaderBottomSheet, { type ReaderSheetSnap } from './shared/components/ReaderBottomSheet.vue'
+import { useReaderMode } from './epub/composables/useReaderMode'
+import type { Annotation } from './epub/composables/useAnnotations'
+import type { HighlightStyleWithCount } from '@/features/highlight-styles/composables/useHighlightStyles'
+import { useMediaQuery } from '@vueuse/core'
 import ReaderSettingsPanel from './epub/components/ReaderSettingsPanel.vue'
 import NewerPositionDialog from './epub/components/NewerPositionDialog.vue'
 import SelectionPopup from './epub/components/SelectionPopup.vue'
@@ -60,6 +67,8 @@ import { resolveReaderResumeTarget } from '@/lib/reading-checkpoint'
 import { api } from '@/lib/api'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
+import { useSafeAreaViewport } from './shared/composables/useSafeAreaViewport'
+import './shared/reading-area.css'
 
 const PdfV4ReaderView = defineAsyncComponent(() => import('./pdf-v4/PdfV4ReaderView.vue'))
 
@@ -155,6 +164,7 @@ const toolbarPinnedByDefault = useLocalStorage(
   { writeDefaults: false },
 )
 const visibility = useVisibility(!isSpecializedReader && toolbarPinnedByDefault.value)
+useSafeAreaViewport()
 const { headerVisible, footerVisible, isPinned, handleMiddleTap, togglePinned, hideOverlays, setVisibilityLock } = visibility
 const showReaderHeader = computed(() => headerVisible.value && !showTapZones.value)
 
@@ -167,6 +177,7 @@ useWakeLock()
 
 const bookmarks = useBookmarks()
 const annotations = useAnnotations()
+const highlightStyles = useHighlightStyles()
 
 const toc = useToc()
 const { chapters, expandedHrefs, activeHref, setChapters, toggleExpand } = toc
@@ -175,6 +186,8 @@ const search = useSearch()
 const { results: searchResults, isSearching, search: doSearch, clear: clearSearch } = search
 
 const selection = useReaderSelection()
+// Unsaved note text is kept in this browser per passage (or per highlight) until saved.
+const noteDraftKey = computed(() => `bookorbit:note-draft:${bookId}:${selection.overlappingAnnotationId.value ?? selection.cfi.value ?? 'selection'}`)
 const { canPinSidebar, isSidebarPinned, toggleSidebarPinned, shouldCloseAfterNavigation } = useReaderSidebarPin(fileId)
 
 function toggleSidebar() {
@@ -207,7 +220,29 @@ function handleToggleBookmark() {
   void toggleBookmark()
 }
 
+// Escape closes the top-most thing first, then hands focus back to the book.
 function closeAnyPanel() {
+  const closed = closeTopPanel()
+  if (closed) focusBook()
+}
+
+function closeTopPanel(): boolean {
+  if (selection.visible.value) {
+    selection.dismiss()
+    return true
+  }
+  if (showDictionary.value) {
+    showDictionary.value = false
+    return true
+  }
+  if (showTranslation.value) {
+    showTranslation.value = false
+    return true
+  }
+  if (notesSheetOpen.value) {
+    notesSheetOpen.value = false
+    return true
+  }
   if (showTapZones.value) {
     showTapZones.value = false
   } else if (showSearch.value) {
@@ -218,7 +253,14 @@ function closeAnyPanel() {
     showSettings.value = false
   } else {
     handleMiddleTap()
+    return false
   }
+  return true
+}
+
+function focusBook() {
+  const el = foliateView.value as unknown as HTMLElement | null
+  el?.focus?.()
 }
 
 const { showHelpModal } = useReaderKeyboardShortcuts(
@@ -231,6 +273,7 @@ const { showHelpModal } = useReaderKeyboardShortcuts(
     closePanel: closeAnyPanel,
     goToStart: () => navigateToFraction(0),
     goToEnd: () => navigateToFraction(1),
+    toggleMode: toggleReaderMode,
   },
   { enabled: !isSpecializedReader },
 )
@@ -927,6 +970,7 @@ const {
   hasMediaOverlay,
   getMediaOverlay,
   getMediaActiveClass,
+  setSimpleHighlights,
 } = useFoliate(() => containerRef.value, onRelocateHandler, onApplyStylesHandler, onMiddleTapHandler, onChapterLoadHandler, canRunManualNavigation)
 
 const {
@@ -934,6 +978,7 @@ const {
   handleHighlight,
   handleOpenNoteDialog,
   handleSaveNote,
+  autosaveNote,
   handleDeleteAnnotation: deleteReaderAnnotation,
 } = useReaderAnnotationActions({
   bookId,
@@ -945,6 +990,106 @@ const {
   redrawAnnotation,
   deleteAnnotation,
 })
+
+// Reading and Annotation modes, the docked notes panel and Simple highlights.
+// Docked panels sit beside the reading column, which narrows to make room, instead of
+// floating over the text.
+const NOTES_PANEL_COLLAPSED_KEY = 'reader:notes-panel:collapsed'
+const isWideReader = useMediaQuery('(min-width: 1024px)')
+const notesPanelCollapsed = ref(readNotesPanelCollapsed())
+const notesRefreshKey = ref(0)
+const readerMode = useReaderMode(bookSettings, {
+  onModeChange: (mode) => visibility.setPinned(mode === 'annotation'),
+  onSimpleHighlightsChange: (on) => setSimpleHighlights(on),
+})
+const isAnnotationMode = readerMode.isAnnotationMode
+const notesPanelDocked = computed(() => isAnnotationMode.value && isWideReader.value)
+const notesPanelWidth = computed(() => (notesPanelCollapsed.value ? '2.75rem' : '20rem'))
+const focusedAnnotationId = computed(() => (selection.visible.value ? selection.overlappingAnnotationId.value : null))
+const canApplyPanelStyle = computed(
+  () => selection.visible.value && selection.overlappingAnnotationId.value === null && selection.text.value.trim().length > 0,
+)
+
+function readNotesPanelCollapsed(): boolean {
+  try {
+    return localStorage.getItem(NOTES_PANEL_COLLAPSED_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function toggleNotesPanelCollapsed() {
+  notesPanelCollapsed.value = !notesPanelCollapsed.value
+  try {
+    localStorage.setItem(NOTES_PANEL_COLLAPSED_KEY, String(notesPanelCollapsed.value))
+  } catch {
+    // Storage can be unavailable in private windows; the panel still toggles for this visit.
+  }
+}
+
+function toggleReaderMode() {
+  readerMode.toggleMode()
+}
+
+function openNoteForAnnotation(annotation: Annotation) {
+  selection.text.value = annotation.text
+  selection.cfi.value = annotation.cfi
+  selection.overlappingAnnotationId.value = annotation.id
+  handleOpenNoteDialog()
+}
+
+function applyPanelStyle(style: HighlightStyleWithCount) {
+  void handleHighlight(style.fallbackColor, style.fallbackStyle, style.id)
+  highlightStyles.markUsed(style.id)
+}
+
+function navigateFromNotesPanel(cfiTarget: string) {
+  void navigateToTarget(cfiTarget)
+}
+
+// On narrow screens Annotation mode keeps its notes in a bottom drawer; jumping to a passage or
+// opening a note closes the drawer so the page is visible again.
+const notesSheetOpen = ref(false)
+const notesSheetSnap = ref<ReaderSheetSnap>('peek')
+const notesInDrawer = computed(() => isAnnotationMode.value && !isWideReader.value)
+const modeAnnouncement = computed(() => (isAnnotationMode.value ? t('reader.mode.annotation') : t('reader.mode.reading')))
+
+function openNotesSheet() {
+  notesSheetOpen.value = true
+}
+
+function setNotesSheetOpen(open: boolean) {
+  notesSheetOpen.value = open
+}
+
+function setNotesSheetSnap(snap: ReaderSheetSnap) {
+  notesSheetSnap.value = snap
+}
+
+function navigateFromNotesSheet(cfiTarget: string) {
+  notesSheetOpen.value = false
+  void navigateToTarget(cfiTarget)
+}
+
+function openNoteFromSheet(annotation: Annotation) {
+  notesSheetOpen.value = false
+  openNoteForAnnotation(annotation)
+}
+
+watch(notesInDrawer, (inDrawer) => {
+  if (!inDrawer) notesSheetOpen.value = false
+})
+
+watch(
+  () => annotations.annotations.value.map((a) => `${a.id}:${a.note ?? ''}`).join('|'),
+  () => notesRefreshKey.value++,
+)
+watch(
+  () => selection.showNoteDialog.value,
+  (open) => {
+    if (!open) notesRefreshKey.value++
+  },
+)
 
 const marksDrawn = ref(false)
 const { refreshMarks } = useReaderMarksRefresh({
@@ -963,7 +1108,7 @@ function handleTextSelected(detail: SelectionDetail) {
   selection.show(detail, match?.id ?? null)
 }
 
-function handleAnnotationClick(cfi: string, popupPosition: { x: number; y: number; showBelow: boolean }) {
+function handleAnnotationClick(cfi: string, popupPosition: PopupPosition) {
   const ann = annotations.annotations.value.find((a) => a.cfi === cfi)
   if (!ann) return
   selection.show({ text: ann.text, cfi, range: null, popupPosition }, ann.id)
@@ -1013,8 +1158,11 @@ onMounted(async () => {
   })
   setChapters(getChapters())
   sectionFractions.value = getSectionFractions()
+  // Styles load alongside the marks so styled highlights draw with their layers the first time.
+  const stylesReady = highlightStyles.ensureLoaded()
   await bookmarks.load(bookId, fileId)
   await annotations.load(bookId, fileId)
+  await stylesReady
   if (bookmarks.loadError.value || annotations.loadError.value) toast.error(t('reader.toast.marksLoadFailed'))
   const drawableAnnotations = annotations.annotations.value.filter((a): a is typeof a & { cfi: string } => a.cfi != null)
   if (drawableAnnotations.length > 0) {
@@ -1023,6 +1171,7 @@ onMounted(async () => {
         cfi: a.cfi,
         color: a.color,
         style: a.style,
+        styleId: a.styleId ?? null,
       })),
     )
   }
@@ -1366,7 +1515,7 @@ onUnmounted(() => {
       shouldApplyStyles ? { background: activeMode.bg, colorScheme: isDark ? 'dark' : 'light' } : { background: '#ffffff', colorScheme: 'light' }
     "
   >
-    <div class="relative isolate flex min-w-0 flex-1 flex-col">
+    <div class="reading-shell relative isolate flex min-w-0 flex-1 flex-col">
       <ReaderHeader
         :chapterTitle="chapterTitle"
         :isBookmarked="bookmarks.isCurrentCfiBookmarked.value"
@@ -1378,6 +1527,8 @@ onUnmounted(() => {
         :isMediaOverlay="isMediaOverlayAvailable"
         :isPinned="isPinned"
         :showTapZones="showTapZones"
+        :readerMode="readerMode.mode.value"
+        :showNotesButton="notesInDrawer"
         class="transition-all duration-300 motion-reduce:transition-none"
         :class="showReaderHeader ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'"
         :inert="!showReaderHeader"
@@ -1393,6 +1544,8 @@ onUnmounted(() => {
         @startTts="handleStartListen"
         @togglePin="togglePinned"
         @toggleTapZones="toggleTapZones"
+        @toggleMode="toggleReaderMode"
+        @openNotes="openNotesSheet"
       >
         <template #settingsPanel>
           <ReaderSettingsPanel
@@ -1402,13 +1555,20 @@ onUnmounted(() => {
             :can-reset="bookSettings.isCustomized.value"
             :toolbar-pinned-by-default="toolbarPinnedByDefault"
             :toolbar-pinned="isPinned"
+            :simple-highlights="readerMode.simpleHighlightsSetting.value"
+            :forced-colors="readerMode.forcedColors.value"
             @update="applyUpdate"
             @reset="resetSettings"
             @update:toolbar-pinned-by-default="setToolbarPinnedByDefault"
             @toggle-toolbar-pin="togglePinned"
+            @update:simple-highlights="readerMode.setSimpleHighlights"
           />
         </template>
       </ReaderHeader>
+
+      <!-- The bars sit in reserved bands above and below the reading area, so they never cover text. -->
+      <div class="reading-band reading-band--top" aria-hidden="true" @click="handleMiddleTap" />
+      <div class="reading-band reading-band--bottom" aria-hidden="true" @click="handleMiddleTap" />
 
       <div v-if="loading" class="absolute inset-0 flex items-center justify-center z-10 bg-background">
         <div class="flex flex-col items-center gap-3">
@@ -1428,7 +1588,7 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <div class="relative min-h-0 flex-1" :class="{ 'mt-3': isPinned }">
+      <div class="reading-area" data-reading-area>
         <div ref="containerRef" class="absolute inset-0" />
         <Transition name="bookmark-fade">
           <div v-if="bookmarks.isCurrentCfiBookmarked.value" class="pointer-events-none absolute start-8 top-0 z-30" aria-hidden="true">
@@ -1694,11 +1854,13 @@ onUnmounted(() => {
         :chapterEndFraction="chapterEndFraction"
         :locationTotal="locationTotal"
         :navigationLocked="isNavigationLocked"
+        :showNotesButton="notesInDrawer"
         class="transition-all duration-300 motion-reduce:transition-none"
         :class="footerVisible && !showTapZones ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'"
         @prevSection="navigatePreviousSection"
         @nextSection="navigateNextSection"
         @seek="navigateToFraction"
+        @openNotes="openNotesSheet"
       />
     </div>
 
@@ -1738,11 +1900,58 @@ onUnmounted(() => {
       @close="closeSearch"
     />
 
+    <div v-if="notesPanelDocked" class="h-full shrink-0" :style="{ width: notesPanelWidth }">
+      <ReaderNotesPanel
+        :annotations="annotations.annotations.value"
+        :bookId="bookId"
+        :currentChapterIndex="sectionIndex"
+        :focusedAnnotationId="focusedAnnotationId"
+        :canApplyStyle="canApplyPanelStyle"
+        :collapsed="notesPanelCollapsed"
+        :refreshKey="notesRefreshKey"
+        :navigationLocked="isNavigationLocked"
+        @navigate="navigateFromNotesPanel"
+        @editNote="openNoteForAnnotation"
+        @applyStyle="applyPanelStyle"
+        @toggleCollapsed="toggleNotesPanelCollapsed"
+      />
+    </div>
+
+    <ReaderBottomSheet
+      v-if="notesInDrawer"
+      :open="notesSheetOpen"
+      :label="t('reader.notesPanel.title')"
+      :snap="notesSheetSnap"
+      @update:open="setNotesSheetOpen"
+      @update:snap="setNotesSheetSnap"
+    >
+      <ReaderNotesPanel
+        variant="sheet"
+        class="h-[calc(100%-2rem)]"
+        :annotations="annotations.annotations.value"
+        :bookId="bookId"
+        :currentChapterIndex="sectionIndex"
+        :focusedAnnotationId="focusedAnnotationId"
+        :canApplyStyle="canApplyPanelStyle"
+        :collapsed="false"
+        :refreshKey="notesRefreshKey"
+        :navigationLocked="isNavigationLocked"
+        @navigate="navigateFromNotesSheet"
+        @editNote="openNoteFromSheet"
+        @applyStyle="applyPanelStyle"
+      />
+    </ReaderBottomSheet>
+
+    <p class="sr-only" aria-live="polite">{{ modeAnnouncement }}</p>
+
     <NoteDialog
       v-if="selection.showNoteDialog.value"
       :selectedText="selection.text.value"
       :modelValue="selection.noteText.value"
       :saving="isSavingAnnotation"
+      :annotationId="selection.overlappingAnnotationId.value"
+      :autosave="autosaveNote"
+      :draftKey="noteDraftKey"
       @update:modelValue="selection.noteText.value = $event"
       @save="handleSaveNote"
       @cancel="selection.showNoteDialog.value = false"
@@ -1755,6 +1964,7 @@ onUnmounted(() => {
       :selectedText="selection.text.value"
       :overlappingAnnotationId="selection.overlappingAnnotationId.value"
       :isTtsAvailable="isTtsAvailable"
+      :stylesOpen="isAnnotationMode"
       @copy="selection.dismiss()"
       @highlight="handleHighlight"
       @search="() => openSearchWithText(selection.text.value)"

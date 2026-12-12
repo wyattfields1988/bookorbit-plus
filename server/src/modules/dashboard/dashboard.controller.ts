@@ -37,8 +37,9 @@ export class DashboardController {
     @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
     @Query('smartScopeId', new DefaultValuePipe(0), ParseIntPipe) smartScopeId: number,
     @CurrentUser() user: RequestUser,
+    @Query('collectionId', new DefaultValuePipe(0), ParseIntPipe) collectionId: number,
   ) {
-    return this.dashboardService.getScroller(type, user, limit, smartScopeId);
+    return this.dashboardService.getScroller(type, user, limit, smartScopeId, collectionId);
   }
 
   @Post('scrollers/batch')

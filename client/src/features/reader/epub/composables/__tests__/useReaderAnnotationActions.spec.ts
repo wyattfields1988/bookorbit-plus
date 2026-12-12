@@ -89,9 +89,11 @@ describe('useReaderAnnotationActions', () => {
       style: 'underline',
       note: null,
       chapterTitle: 'Intro',
+      // every new highlight carries a client id so a retried save cannot duplicate it.
+      clientId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     })
     expect(update).not.toHaveBeenCalled()
-    expect(addAnnotation).toHaveBeenCalledWith(created.cfi, '#38BDF8', 'underline')
+    expect(addAnnotation).toHaveBeenCalledWith(created.cfi, '#38BDF8', 'underline', null)
     expect(redrawAnnotation).not.toHaveBeenCalled()
     expect(selection.dismiss).toHaveBeenCalledTimes(1)
   })
@@ -108,7 +110,7 @@ describe('useReaderAnnotationActions', () => {
     expect(update).toHaveBeenCalledWith(9, 42, { color: '#F472B6', style: 'squiggly' })
     expect(create).not.toHaveBeenCalled()
     expect(addAnnotation).not.toHaveBeenCalled()
-    expect(redrawAnnotation).toHaveBeenCalledWith(updated.cfi, '#F472B6', 'squiggly')
+    expect(redrawAnnotation).toHaveBeenCalledWith(updated.cfi, '#F472B6', 'squiggly', null)
     expect(selection.dismiss).toHaveBeenCalledTimes(1)
   })
 
@@ -141,7 +143,7 @@ describe('useReaderAnnotationActions', () => {
 
     expect(create).toHaveBeenCalledWith(9, expect.objectContaining({ color: '#FACC15', style: 'highlight', note: 'new note' }))
     expect(update).not.toHaveBeenCalled()
-    expect(addAnnotation).toHaveBeenCalledWith(created.cfi, '#FACC15', 'highlight')
+    expect(addAnnotation).toHaveBeenCalledWith(created.cfi, '#FACC15', 'highlight', null)
     expect(selection.showNoteDialog.value).toBe(false)
     expect(selection.noteText.value).toBe('')
   })

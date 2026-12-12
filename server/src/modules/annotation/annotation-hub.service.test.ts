@@ -610,7 +610,7 @@ describe('AnnotationHubService', () => {
       const filters = annotationRepo.findHubAll.mock.calls[0][1];
       expect(filters.hasNote).toBe(true);
       expect(filters.dateFrom).toBeInstanceOf(Date);
-      expect(exportService.export).toHaveBeenCalledWith([makeHubRow()], 'csv', 'library');
+      expect(exportService.export).toHaveBeenCalledWith([makeHubRow()], 'csv', 'library', new Map());
       expect(result.filename).toBe('x.md');
     });
 

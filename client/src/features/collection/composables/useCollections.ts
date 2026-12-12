@@ -129,6 +129,21 @@ export function useCollections() {
     return updated
   }
 
+  /** Moves one book so it sits directly before `beforeBookId`, or last when that is null. */
+  async function moveBookInCollection(collectionId: number, bookId: number, beforeBookId: number | null): Promise<void> {
+    const res = await api(`/api/v1/collections/${collectionId}/books/move`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bookId, beforeBookId }),
+    })
+    if (!res.ok) throw new Error('Failed to move book in collection')
+  }
+
+  /** Tells open views of a collection that its books changed, so they reload once. */
+  function notifyCollectionBooksChanged(collectionId: number): void {
+    void bookMembershipChanged.trigger(collectionId)
+  }
+
   async function reorderCollections(order: { id: number; displayOrder: number }[]): Promise<void> {
     const res = await api('/api/v1/collections/reorder', {
       method: 'POST',
@@ -159,6 +174,8 @@ export function useCollections() {
     addBooksToCollection,
     removeBooksFromCollection,
     onBookMembershipChanged: bookMembershipChanged.on,
+    moveBookInCollection,
+    notifyCollectionBooksChanged,
     reorderCollections,
     deleteCollection,
   }

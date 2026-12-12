@@ -43,6 +43,8 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'annotations.book_id': 'repoint',
   'bookmarks.book_id': 'repoint',
   'book_journal_entries.book_id': 'repoint',
+  // a standalone note about the book follows it to the kept book.
+  'study_notes.book_id': 'repoint',
   'user_book_notes.book_id': 'reconcile',
   'user_book_ratings.book_id': 'reconcile',
   'tts_book_preferences.book_id': 'fill',
@@ -97,4 +99,5 @@ export const BOOK_MERGE_SET_NULL_COLUMNS = [
   'book_dock_kept_files.book_id',
   'reading_attempts.book_id',
   'book_link_groups.lead_book_id',
+  'study_notes.book_id',
 ] as const;

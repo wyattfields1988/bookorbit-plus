@@ -196,4 +196,16 @@ describe('ReaderFooter', () => {
 
     expect(wrapper.find('input[type="text"]').exists()).toBe(false)
   })
+
+  it('offers the notes drawer from the bottom bar on phones in Annotation mode', async () => {
+    const hidden = mount(ReaderFooter, { props: { ...defaultProps }, global: globalStubs })
+    expect(hidden.find('[data-reader-notes-open-footer]').exists()).toBe(false)
+
+    const wrapper = mount(ReaderFooter, { props: { ...defaultProps, showNotesButton: true }, global: globalStubs })
+    const button = wrapper.get('[data-reader-notes-open-footer]')
+    expect(button.attributes('aria-label')).toBe('Notes')
+    expect(button.classes()).toContain('sm:hidden')
+    await button.trigger('click')
+    expect(wrapper.emitted('openNotes')).toHaveLength(1)
+  })
 })

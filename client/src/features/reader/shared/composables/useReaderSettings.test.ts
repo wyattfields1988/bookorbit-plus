@@ -151,6 +151,17 @@ describe('useReaderSettings - load() with valid localStorage epub delta', () => 
     expect(s.bookDelta.value).toEqual({ fontSize: 20 })
     expect(localStorage.getItem(`reader:book:${BOOK_FILE_ID}`)).toBe(JSON.stringify({ fontSize: 20 }))
   })
+
+  it('keeps the reader mode and Simple highlights defaults, dropping unknown values', async () => {
+    localStorage.setItem('reader:default:epub', JSON.stringify({ readerMode: 'annotation', simpleHighlights: true }))
+    localStorage.setItem(`reader:book:${BOOK_FILE_ID}`, JSON.stringify({ readerMode: 'study', simpleHighlights: 'yes', fontSize: 18 }))
+
+    const s = useReaderSettings(BOOK_FILE_ID, 'epub')
+    await s.load()
+
+    expect(s.bookDelta.value).toEqual({ fontSize: 18 })
+    expect(s.effective.value).toMatchObject({ readerMode: 'annotation', simpleHighlights: true, fontSize: 18 })
+  })
 })
 
 describe('useReaderSettings - load() with invalid localStorage value', () => {

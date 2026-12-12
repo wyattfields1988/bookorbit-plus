@@ -1068,13 +1068,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="fixed inset-0 select-none overflow-hidden" :style="{ background: bgValue }">
+  <div class="reading-shell reading-shell--comic fixed inset-0 select-none overflow-hidden" :style="{ background: bgValue }">
     <span class="sr-only" role="status" aria-live="polite">{{ pageLabel }}</span>
     <!-- ── Header ──────────────────────────────────────────────────────────── -->
     <div
       data-reader-controls
       @focusin="onControlsFocus"
       @focusout="onControlsBlur"
+      data-reader-band="top"
       class="absolute top-0 inset-x-0 z-50 transition-all duration-300"
       :class="headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none'"
       :style="dockInsetStyle"
@@ -1246,7 +1247,7 @@ onUnmounted(() => {
       v-if="scrollMode === 'paginated'"
       ref="paginatedViewport"
       data-testid="cbz-paginated-viewport"
-      class="absolute inset-0 overflow-auto"
+      class="reading-area overflow-auto"
       :style="dockInsetStyle"
       @click="handleImageClick"
       @touchstart.passive="onTouchStart"
@@ -1312,7 +1313,7 @@ onUnmounted(() => {
     </div>
 
     <!-- ── Infinite / long-strip view ─────────────────────────────────────── -->
-    <div v-else ref="scrollContainer" class="absolute inset-0 overflow-auto" :style="dockInsetStyle" @scroll.passive="onStripScroll" @wheel="onWheel">
+    <div v-else ref="scrollContainer" class="reading-area overflow-auto" :style="dockInsetStyle" @scroll.passive="onStripScroll" @wheel="onWheel">
       <div class="relative w-full" :style="{ height: `${virtualStripSize}px` }">
         <div
           v-for="page in renderedStripPages"
@@ -1356,6 +1357,7 @@ onUnmounted(() => {
       data-reader-controls
       @focusin="onControlsFocus"
       @focusout="onControlsBlur"
+      data-reader-band="bottom"
       class="absolute bottom-0 inset-x-0 z-50 transition-all duration-300"
       :class="footerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none'"
       :style="dockInsetStyle"

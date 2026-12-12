@@ -1,25 +1,33 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
+import { clampToViewport, placeVertically } from '../../shared/lib/clamp-to-viewport'
 import { useI18n } from 'vue-i18n'
 import { BookA, Check, Copy, FileText, Headphones, Highlighter, Languages, Search, Trash2 } from '@lucide/vue'
 import { ANNOTATION_HIGHLIGHT_COLORS } from '@bookorbit/types'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { copyToClipboard } from '@/lib/clipboard'
+import HighlightStyleChips from '@/features/highlight-styles/components/HighlightStyleChips.vue'
+import { useHighlightStyles, type HighlightStyleWithCount } from '@/features/highlight-styles/composables/useHighlightStyles'
+import { useHighlightStyleShortcuts } from '@/features/highlight-styles/composables/useHighlightStyleShortcuts'
 
 const { t } = useI18n()
 
 const props = defineProps<{
   visible: boolean
-  position: { x: number; y: number }
+  /** anchorTop/anchorBottom are the selection's edges; with them the toolbar picks a side that fits. */
+  position: { x: number; y: number; anchorTop?: number; anchorBottom?: number }
   showBelow: boolean
   selectedText: string
   overlappingAnnotationId: number | null
   isTtsAvailable: boolean
+  /** Annotation mode: open with the style chips already showing. */
+  stylesOpen?: boolean
 }>()
 
 const emit = defineEmits<{
   copy: []
-  highlight: [color: string, style: string]
+  highlight: [color: string, style: string, styleId?: number]
   search: []
   translate: []
   define: []
@@ -30,9 +38,53 @@ const emit = defineEmits<{
 }>()
 
 const showColorPicker = ref(false)
+
+// The toolbar is centred on the selection but slides inward near the screen edges, so it is never
+// cut off. Its width is capped to the screen in the template, and its buttons wrap if they must.
+const popupEl = ref<HTMLElement | null>(null)
+const { width: popupWidth, height: popupHeight } = useElementSize(popupEl, undefined, { box: 'border-box' })
+const popupLeft = computed(() => clampToViewport(props.position.x, popupWidth.value, window.innerWidth))
+
+// Above or below is decided from the toolbar's real height, so a tall toolbar (style chips open, or
+// two rows of buttons on a phone) never runs off the top or bottom of the screen.
+const popupStyle = computed(() => {
+  const { anchorTop, anchorBottom, y } = props.position
+  // Measured out of sight first, so it never flashes in the wrong place.
+  if (anchorTop !== undefined && anchorBottom !== undefined && popupHeight.value === 0) {
+    return { left: `${popupLeft.value}px`, top: '0px', transform: 'translateX(-50%)', visibility: 'hidden' as const }
+  }
+  if (anchorTop === undefined || anchorBottom === undefined) {
+    return { left: `${popupLeft.value}px`, top: `${y}px`, transform: props.showBelow ? 'translateX(-50%)' : 'translateX(-50%) translateY(-100%)' }
+  }
+  const top = placeVertically(anchorTop, anchorBottom, popupHeight.value, window.innerHeight)
+  return { left: `${popupLeft.value}px`, top: `${top}px`, transform: 'translateX(-50%)' }
+})
+
+watch(
+  () => props.visible,
+  (visible) => {
+    if (visible) showColorPicker.value = props.stylesOpen === true
+  },
+)
 const copied = ref(false)
 
 const colors = ANNOTATION_HIGHLIGHT_COLORS
+
+// the user's reusable styles, offered first. Their fallback colour and style travel with
+// them so the highlight still has a valid plain look for devices.
+// Keys 1 to 9 apply the matching favourite while the popup is open.
+const highlightStyles = useHighlightStyles()
+
+function applyStyle(style: HighlightStyleWithCount) {
+  emit('highlight', style.fallbackColor, style.fallbackStyle, style.id)
+  highlightStyles.markUsed(style.id)
+  showColorPicker.value = false
+}
+
+useHighlightStyleShortcuts(
+  computed(() => props.visible),
+  applyStyle,
+)
 
 const styles = [
   { id: 'highlight', label: 'H', nameKey: 'reader.selection.styles.highlight' },
@@ -75,17 +127,11 @@ async function onCopy() {
   <Teleport to="body">
     <template v-if="visible">
       <div class="fixed inset-0 z-[59]" @click="emit('dismiss')" />
-      <div
-        class="fixed z-[60] select-none"
-        :style="{
-          left: `${position.x}px`,
-          top: `${position.y}px`,
-          transform: showBelow ? 'translateX(-50%)' : 'translateX(-50%) translateY(-100%)',
-        }"
-        @mousedown.stop
-      >
-        <div class="bg-card text-card-foreground rounded-lg shadow-xl border border-border p-1.5 flex flex-col gap-1">
-          <div class="flex gap-1">
+      <div ref="popupEl" class="fixed z-[60] w-max max-w-[calc(100vw-1rem)] select-none" data-reader-touch :style="popupStyle" @mousedown.stop>
+        <div
+          class="bg-card text-card-foreground rounded-lg shadow-xl border border-border p-1.5 flex flex-col gap-1 max-h-[calc(100dvh-1rem)] overflow-y-auto"
+        >
+          <div class="flex flex-wrap justify-center gap-1">
             <Tooltip>
               <TooltipTrigger as-child>
                 <button
@@ -195,6 +241,7 @@ async function onCopy() {
           </div>
 
           <div v-if="showColorPicker" class="border-t border-border pt-1.5 space-y-1.5">
+            <HighlightStyleChips @apply="applyStyle" />
             <div class="flex gap-1 px-0.5">
               <button
                 v-for="c in colors"

@@ -1,12 +1,13 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
-import type { BookCard, DashboardScrollerBatchResponse, DashboardScrollerResponse } from '@bookorbit/types';
+import type { BookCard, BuiltInScrollerType, DashboardScrollerBatchResponse, DashboardScrollerResponse } from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { BookReadService } from '../book/book-read.service';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import { assembleBookCards } from '../book/utils/assemble-book-cards';
+import { CollectionService } from '../collection/collection.service';
 import { SmartScopeService } from '../smart-scope/smart-scope.service';
 import { LibraryService } from '../library/library.service';
 import { DashboardRepository, type ScrollerSelectionOptions } from './dashboard.repository';
@@ -26,6 +27,7 @@ export class DashboardService {
     private readonly libraryService: LibraryService,
     private readonly smartScopeService: SmartScopeService,
     private readonly coverStore: BookCoverStore,
+    private readonly collectionService: CollectionService,
   ) {}
 
   private async loadCardsByIds(bookIds: number[], userId: number): Promise<BookCard[]> {
@@ -105,6 +107,9 @@ export class DashboardService {
     if (item.type === ScrollerType.SMART_SCOPE) {
       const smartScopeId = this.assertSmartScopeId(item.smartScopeId);
       bookIds = await this.smartScopeService.executeSmartScopeBookIds(smartScopeId, user, item.limit, accessibleLibraryIds);
+    } else if (item.type === ScrollerType.COLLECTION) {
+      const collectionId = this.assertCollectionId(item.collectionId);
+      ({ bookIds } = await this.collectionService.findDashboardShelfBookIds(collectionId, user, item.limit, accessibleLibraryIds));
     } else {
       bookIds = await this.findScrollerBookIdsForLibraries(item.type, user, item.limit, accessibleLibraryIds);
     }
@@ -115,7 +120,13 @@ export class DashboardService {
     return bookIds;
   }
 
-  async getScroller(type: ScrollerType, user: RequestUser, limit: number, smartScopeId?: number): Promise<DashboardScrollerResponse> {
+  async getScroller(
+    type: ScrollerType,
+    user: RequestUser,
+    limit: number,
+    smartScopeId?: number,
+    collectionId?: number,
+  ): Promise<DashboardScrollerResponse> {
     const clampedLimit = Math.min(Math.max(1, limit), DASHBOARD_SCROLLER_MAX_LIMIT);
 
     if (type === ScrollerType.SMART_SCOPE) {
@@ -123,6 +134,18 @@ export class DashboardService {
       const accessibleLibraryIds = resolveDashboardLibraryIds(await this.libraryService.findAccessibleLibraryIds(user), user);
       const result = await this.smartScopeService.executeSmartScope(resolvedSmartScopeId, user, 0, clampedLimit, undefined, accessibleLibraryIds);
       return { books: result.items, total: result.total };
+    }
+
+    if (type === ScrollerType.COLLECTION) {
+      const resolvedCollectionId = this.assertCollectionId(collectionId);
+      const accessibleLibraryIds = resolveDashboardLibraryIds(await this.libraryService.findAccessibleLibraryIds(user), user);
+      const { bookIds, total } = await this.collectionService.findDashboardShelfBookIds(
+        resolvedCollectionId,
+        user,
+        clampedLimit,
+        accessibleLibraryIds,
+      );
+      return { books: await this.loadCardsByIds(bookIds, user.id), total };
     }
 
     // Resolved once and handed to both halves. The selection and the count have to agree about
@@ -140,7 +163,7 @@ export class DashboardService {
    * recursive CTE in full, and `random` would anti-join the whole library to size a pool it only
    * ever samples. Neither shelf is asked, and neither guesses.
    */
-  private async countScroller(type: Exclude<ScrollerType, 'smart-scope'>, user: RequestUser, dashboardLibraryIds: number[]): Promise<number | null> {
+  private async countScroller(type: BuiltInScrollerType, user: RequestUser, dashboardLibraryIds: number[]): Promise<number | null> {
     const accessibleLibraryIds = scrollerLibraryIds(type, dashboardLibraryIds, user);
     if (accessibleLibraryIds.length === 0) return 0;
 
@@ -163,13 +186,8 @@ export class DashboardService {
   }
 
   // Book-id selection without web card assembly lets other clients shape the
-  // same rows. Smart scopes stay separate because they have their own access path.
-  async getScrollerBookIds(
-    type: Exclude<ScrollerType, 'smart-scope'>,
-    user: RequestUser,
-    limit: number,
-    options: ScrollerSelectionOptions = {},
-  ): Promise<number[]> {
+  // same rows. Smart scopes and collections stay separate because they have their own access paths.
+  async getScrollerBookIds(type: BuiltInScrollerType, user: RequestUser, limit: number, options: ScrollerSelectionOptions = {}): Promise<number[]> {
     const accessibleLibraryIds = resolveDashboardLibraryIds(await this.libraryService.findAccessibleLibraryIds(user), user);
     return this.findScrollerBookIdsForLibraries(
       type,
@@ -204,8 +222,15 @@ export class DashboardService {
     return smartScopeId;
   }
 
+  private assertCollectionId(collectionId?: number): number {
+    if (!collectionId || collectionId <= 0) {
+      throw new BadRequestException('collectionId is required and must be a positive integer when scroller type is collection');
+    }
+    return collectionId;
+  }
+
   private async findScrollerBookIdsForLibraries(
-    type: Exclude<ScrollerType, 'smart-scope'>,
+    type: BuiltInScrollerType,
     user: RequestUser,
     clampedLimit: number,
     dashboardLibraryIds: number[],

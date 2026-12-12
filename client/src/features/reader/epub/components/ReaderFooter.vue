@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft, ChevronRight, ChevronsUpDown } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, ChevronsUpDown, FileText } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 const { t } = useI18n()
@@ -15,12 +15,15 @@ const props = defineProps<{
   chapterEndFraction: number
   locationTotal: number
   navigationLocked?: boolean
+  /** phones open the Annotation mode notes drawer from here. */
+  showNotesButton?: boolean
 }>()
 
 const emit = defineEmits<{
   prevSection: []
   nextSection: []
   seek: [fraction: number]
+  openNotes: []
 }>()
 
 const showGoToInput = ref(false)
@@ -87,8 +90,20 @@ watch(
 
 <template>
   <footer
+    data-reader-band="bottom"
     class="absolute inset-x-0 bottom-0 h-10 sm:h-11 z-50 flex items-center gap-2 px-2 sm:gap-3 sm:px-4 bg-background/90 backdrop-blur-md border-t border-border"
   >
+    <button
+      v-if="props.showNotesButton"
+      type="button"
+      class="viewer-btn sm:hidden"
+      :aria-label="t('reader.notesPanel.open')"
+      data-reader-notes-open-footer
+      @click="emit('openNotes')"
+    >
+      <FileText :size="18" />
+    </button>
+
     <Tooltip>
       <TooltipTrigger as-child>
         <button

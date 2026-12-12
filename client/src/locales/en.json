@@ -4486,7 +4486,8 @@
         "pdf": "PDF",
         "comics": "Comics",
         "audio": "Audiobook",
-        "fonts": "Fonts"
+        "fonts": "Fonts",
+        "highlightStyles": "Highlight styles"
       }
     },
     "system": {
@@ -5128,7 +5129,8 @@
         "adminTts": "Text-to-speech engines available to every reader on this server.",
         "adminAi": "AI providers, models and spending limits for AI features.",
         "apiKeys": "Keys that let scripts and other apps use BookOrbit as you.",
-        "adminApiKeys": "Allow API keys on this server and limit how long they last."
+        "adminApiKeys": "Allow API keys on this server and limit how long they last.",
+        "readerHighlightStyles": "Reusable highlight looks you can apply while reading."
       },
       "backToApp": "Back to library",
       "pageDescriptions": {
@@ -5189,6 +5191,166 @@
       "discardConfirm": "Discard changes",
       "moreActions": "More actions",
       "removeQuestion": "Remove this?"
+    },
+    "highlightStyles": {
+      "title": "Highlight styles",
+      "description": "Build reusable looks for your highlights: background and text colours, underlines, boxes, margin bars, symbols and patterned borders, layered as you like. Star your favourites to see them first while reading, and give up to nine of them a number key. Change a style once and every highlight wearing it changes too. KOReader and Kobo show each style as its plain fallback colour.",
+      "loadFailed": "Could not load your highlight styles.",
+      "retry": "Retry",
+      "empty": {
+        "title": "No highlight styles yet",
+        "body": "Start from an editable starter palette, or create your own palette from scratch."
+      },
+      "starter": "Add starter palette",
+      "newPalette": "New palette",
+      "newPaletteName": "New palette",
+      "paletteName": "Palette name",
+      "renamePalette": "Rename palette",
+      "deletePalette": "Delete palette",
+      "confirmDeletePalette": "Delete the palette “{name}”? Its styles are hidden, but highlights that use them keep their look. You can restore it later.",
+      "newStyle": "New style",
+      "editStyle": "Edit {name}",
+      "deleteStyle": "Delete {name}",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "usage": "{count, plural, =0 {Not used yet} one {Used by # highlight} other {Used by # highlights}}",
+      "fallback": "Devices show: {color}",
+      "deleted": {
+        "title": "Deleted",
+        "empty": "Nothing deleted.",
+        "restore": "Restore",
+        "palette": "Palette",
+        "style": "Style"
+      },
+      "saveFailed": "Could not save. Check your connection and try again.",
+      "editor": {
+        "createTitle": "New highlight style",
+        "editTitle": "Edit highlight style",
+        "name": "Style name",
+        "namePlaceholder": "For example: Plot clue",
+        "preview": "Preview",
+        "previewText": "Someone had stood on this rock before him, long ago,",
+        "layers": "Layers",
+        "layersHint": "Drawn bottom to top. Up to {max} layers.",
+        "addLayer": "Add layer",
+        "removeLayer": "Remove layer",
+        "moveLayerUp": "Move layer up",
+        "moveLayerDown": "Move layer down",
+        "color": "Colour",
+        "opacity": "Opacity",
+        "thickness": "Thickness",
+        "line": "Line",
+        "corners": "Corners",
+        "side": "Side",
+        "save": "Save style",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "nameRequired": "Give the style a name.",
+        "layerRequired": "Add at least one layer.",
+        "types": {
+          "fill": "Background colour",
+          "underline": "Underline",
+          "strike": "Strike-through",
+          "box": "Box",
+          "marginBar": "Margin bar",
+          "symbol": "Symbol",
+          "pattern": "Patterned border",
+          "text": "Text colour"
+        },
+        "lines": {
+          "solid": "Solid",
+          "double": "Double",
+          "dotted": "Dotted",
+          "dashed": "Dashed",
+          "wavy": "Wavy"
+        },
+        "cornerOptions": {
+          "square": "Square",
+          "rounded": "Rounded"
+        },
+        "sides": {
+          "left": "Left",
+          "right": "Right"
+        },
+        "previewBefore": "The keeper unfolded the letter by the last of the lamplight.",
+        "previewAfter": "and had left a warning carved where only he would find it.",
+        "samplePassage": "Sample passage",
+        "page": "Page colour",
+        "pages": {
+          "light": "Light",
+          "sepia": "Sepia",
+          "dark": "Dark"
+        },
+        "lowContrast": "This text colour is hard to read on a {page} page (contrast {ratio}:1; aim for at least 4.5:1).",
+        "swatches": "Suggested colours",
+        "customColor": "Custom colour",
+        "useColor": "Use {color}",
+        "symbol": "Symbol",
+        "size": "Size",
+        "placement": "Placement",
+        "pattern": "Pattern",
+        "position": "Position",
+        "emphasis": "Slightly bolder text",
+        "emphasisHint": "A gentle bold effect. True bold and italic would change the page layout, so they are not offered.",
+        "textOnly": "Devices cannot colour words, so they show this as an underline in the same colour.",
+        "symbols": {
+          "star": "Star",
+          "heart": "Heart",
+          "sparkle": "Sparkle",
+          "dot": "Dot",
+          "diamond": "Diamond",
+          "triangle": "Triangle",
+          "arrowRight": "Arrow right",
+          "arrowLeft": "Arrow left",
+          "exclamation": "Exclamation mark",
+          "question": "Question mark",
+          "check": "Tick",
+          "cross": "Cross",
+          "flag": "Flag",
+          "bookmark": "Bookmark",
+          "pin": "Pin",
+          "key": "Key",
+          "lightbulb": "Light bulb",
+          "eye": "Eye"
+        },
+        "placements": {
+          "start": "Before the passage",
+          "end": "After the passage",
+          "both": "Before and after",
+          "marginLeft": "In the left margin",
+          "marginRight": "In the right margin"
+        },
+        "patterns": {
+          "scallop": "Scallops",
+          "zigzag": "Zigzag",
+          "wave": "Waves",
+          "flame": "Flames"
+        },
+        "positions": {
+          "under": "Under the text",
+          "around": "Around the text"
+        }
+      },
+      "duplicateStyle": "Duplicate {name}",
+      "duplicatePalette": "Duplicate palette",
+      "copyName": "{name} (copy)",
+      "movePaletteUp": "Move palette up",
+      "movePaletteDown": "Move palette down",
+      "favorite": "Favourite: {name}",
+      "shortcut": "Number key for {name}",
+      "noShortcut": "No key",
+      "shortcutKey": "Key {key}",
+      "exportPalette": "Save palette as a file",
+      "import": {
+        "button": "Import palette",
+        "done": "{count, plural, one {Imported “{name}” with # style.} other {Imported “{name}” with # styles.}}",
+        "trimmed": "“{name}” was imported without some effects this version does not support.",
+        "skipped": "“{name}” was skipped: {reason}.",
+        "tooLarge": "That file is too large to be a palette file.",
+        "notJson": "That file is not a palette file.",
+        "failed": "Could not import the palette.",
+        "dismiss": "Dismiss"
+      }
     }
   },
   "achievements": {
@@ -12375,6 +12537,20 @@
   "collection": {
     "visibleToAll": "Visible to all users",
     "visibleToAllHint": "Every user can see this collection, but only you can change its books",
+    "arrangeDialog": {
+      "title": "Arrange books",
+      "description": "Set the order of the books in {name}. Its dashboard shelf follows the same order.",
+      "moveTop": "Move {title} to the top",
+      "moveUp": "Move {title} up",
+      "moveDown": "Move {title} down",
+      "moveBottom": "Move {title} to the bottom",
+      "loadMore": "Show more ({shown} of {total})",
+      "loadFailed": "Could not load the books in this collection.",
+      "moveFailed": "Could not move that book. Try again.",
+      "empty": "This collection has no books yet.",
+      "untitled": "Untitled",
+      "done": "Done"
+    },
     "dialog": {
       "name": "Name",
       "icon": "Icon",
@@ -12559,7 +12735,9 @@
         "hide": "Hide",
         "alwaysShown": "{name} is always shown",
         "returnsWithWork": "Shows when work is waiting"
-      }
+      },
+      "notebooks": "Notebooks",
+      "notes": "Notes"
     },
     "selectionActionBar": {
       "setReadingStatus": "Set reading status",
@@ -12882,8 +13060,10 @@
         "upNextInSeries": "No next-in-series picks yet. Finish a volume to surface the next one.",
         "recentlyAdded": "No books in your library yet.",
         "smartScope": "No books match this smartScope.",
+        "collection": "This collection has no books yet.",
         "default": "No books found."
-      }
+      },
+      "addBooks": "Add books"
     },
     "settings": {
       "title": "Customize Dashboard",
@@ -12913,7 +13093,8 @@
         "wantToRead": "Want to Read",
         "upNextInSeries": "Up Next in Series",
         "random": "Discover Something New",
-        "smartScope": "Smart Scope"
+        "smartScope": "Smart Scope",
+        "collection": "Collection"
       },
       "shelfLayout": {
         "title": "Shelf layout",
@@ -12945,6 +13126,8 @@
       "reorderHintShelf": "Drag to reorder. Toggle to show or hide a shelf.",
       "smartScope": "Smart Scope",
       "noSmartScopes": "No Smart Scopes yet. Create one from the sidebar.",
+      "collection": "Collection",
+      "noCollections": "No collections yet. Create one from the sidebar.",
       "addShelf": "Add shelf",
       "resetToDefaults": "Reset to defaults"
     },
@@ -15449,7 +15632,10 @@
         "serif": "Serif",
         "sansSerif": "Sans-serif",
         "monospace": "Monospace"
-      }
+      },
+      "simpleHighlights": "Simple highlights",
+      "simpleHighlightsHint": "Draw your highlight styles as a plain tint and underline, without symbols, patterns or borders. Your styles are not changed.",
+      "simpleHighlightsForced": "On while your system high-contrast mode is active."
     },
     "search": {
       "placeholder": "Search in book (min {min} chars)...",
@@ -15511,7 +15697,13 @@
         "underline": "Underline",
         "strikethrough": "Strikethrough",
         "squiggly": "Squiggly underline"
-      }
+      },
+      "yourStyles": "Your highlight styles",
+      "favoriteStyles": "Favourite styles",
+      "recentStyles": "Recently used styles",
+      "allStyles": "All styles ({count})",
+      "fewerStyles": "Fewer styles",
+      "styleWithShortcut": "{name} (key {key})"
     },
     "note": {
       "title": "Add note",
@@ -15534,7 +15726,8 @@
       "groups": {
         "panels": "Panels",
         "reading": "Reading",
-        "actions": "Actions"
+        "actions": "Actions",
+        "highlighting": "Highlighting"
       },
       "toggleToc": "Toggle table of contents",
       "toggleSearch": "Toggle search",
@@ -15545,7 +15738,10 @@
       "goToEnd": "Go to end of book",
       "toggleBookmark": "Toggle bookmark",
       "toggleFullscreen": "Toggle fullscreen",
-      "cycleFooterMode": "Cycle footer info mode"
+      "cycleFooterMode": "Cycle footer info mode",
+      "applyFavoriteStyle": "Apply a favourite style to selected text",
+      "applyStyle": "Highlight selected text as {name}",
+      "toggleMode": "Switch Reading / Annotation mode"
     },
     "cbz": {
       "fitMode": "Fit mode",
@@ -15685,6 +15881,31 @@
       "titleLabel": "Title",
       "noteLabel": "Note",
       "notePlaceholder": "Optional note"
+    },
+    "mode": {
+      "annotation": "Annotation mode",
+      "reading": "Reading mode",
+      "switchToAnnotation": "Switch to Annotation mode: keep notes and styles at hand",
+      "switchToReading": "Switch to Reading mode: a clean page"
+    },
+    "notesPanel": {
+      "title": "Notes",
+      "collapse": "Collapse notes panel",
+      "expand": "Expand notes panel",
+      "applyStyle": "Apply a highlight style to the selected text",
+      "applyHint": "Select text in the book to apply a style.",
+      "scope": "Which notes to show",
+      "thisChapter": "This chapter",
+      "wholeBook": "Whole book",
+      "notebook": "Filter by notebook",
+      "allNotebooks": "All notebooks",
+      "empty": "No highlights in this book yet.",
+      "emptyChapter": "No highlights in this chapter yet.",
+      "plainHighlight": "Highlight",
+      "filedIn": "Filed in {name}",
+      "editNote": "Edit note",
+      "addNote": "Add note",
+      "open": "Notes"
     }
   },
   "readingHistory": {
@@ -17276,6 +17497,7 @@
       "pageTitle": "Collection · {name}",
       "pageTitleWithId": "Collection #{id}",
       "editCollection": "Edit collection",
+      "arrangeBooks": "Arrange books",
       "showControlsAria": "Show collection controls",
       "loadError": "Could not load this collection",
       "toast": {
@@ -17900,7 +18122,8 @@
       "pdf": "PDF Reader",
       "comics": "Comics Reader",
       "audio": "Audiobook Player",
-      "fonts": "Reader Fonts"
+      "fonts": "Reader Fonts",
+      "highlightStyles": "Highlight Styles"
     },
     "email": {
       "providers": "Providers",
@@ -17956,7 +18179,10 @@
     "readingHistory": "Reading History",
     "aiActivity": "AI activity",
     "aiStoryGuides": "Story guides",
-    "jobs": "Jobs"
+    "jobs": "Jobs",
+    "notebooks": "Notebooks",
+    "note": "Note",
+    "notes": "Notes"
   },
   "tts": {
     "readerControls": {
@@ -18972,6 +19198,134 @@
         "opds": "OPDS",
         "email": "Email"
       }
+    }
+  },
+  "notes": {
+    "newNote": "New note",
+    "untitled": "Untitled note",
+    "recentNotes": "Recent notes",
+    "noNotes": "No standalone notes yet. Notes you write about passages live with their highlights.",
+    "openPassage": "Open passage",
+    "edit": "Edit",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "restore": "Restore",
+    "retry": "Retry",
+    "loadMore": "Load more",
+    "loadFailed": "Could not load your notebooks.",
+    "saveFailed": "Could not save. Check your connection and try again.",
+    "done": "Done",
+    "toast": {
+      "linksFailed": "The note was saved, but it could not be added to its notebooks and tags. Open it again to retry."
+    },
+    "status": {
+      "saving": "Saving…",
+      "saved": "Saved",
+      "failed": "Not saved.",
+      "retry": "Retry",
+      "reload": "Load the newer version",
+      "conflict": "This note was changed on another device. Your text is kept here until you load the newer version.",
+      "linksFailed": "Notebooks and tags were not saved.",
+      "keptLocally": "Kept on this device until you save.",
+      "restored": "Restored the note you had not saved yet.",
+      "restoredUnsaved": "Restored changes you had not saved yet; saving now."
+    },
+    "organizer": {
+      "notebooks": "Notebooks",
+      "newNotebook": "New notebook",
+      "notebookName": "Notebook name",
+      "create": "Create",
+      "createFailed": "Could not create the notebook.",
+      "tags": "Tags",
+      "addTag": "Add a tag, then press Enter",
+      "removeTag": "Remove tag {name}",
+      "afterSave": "Save the note first; then you can add it to notebooks and tags."
+    },
+    "notebooks": {
+      "title": "Notebooks",
+      "description": "Gather highlights and notes from any book into notebooks of your own, and label them with tags. Adding something to a notebook never changes the book.",
+      "newPlaceholder": "New notebook name",
+      "create": "Create notebook",
+      "emptyTitle": "No notebooks yet",
+      "emptyBody": "Create one here, or while reading: select a passage, choose Note, and pick or create a notebook.",
+      "entryCount": "{count, plural, =0 {Empty} one {# item} other {# items}}",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "delete": "Delete {name}",
+      "deleteTitle": "Delete notebook",
+      "confirmDelete": "Delete the notebook “{name}”? Its highlights and notes are not deleted, and you can restore the notebook later.",
+      "deleted": "Deleted notebooks",
+      "back": "All notebooks",
+      "name": "Notebook name",
+      "descriptionLabel": "Description",
+      "descriptionPlaceholder": "What is this notebook for? (optional)",
+      "newNoteHere": "New note in this notebook",
+      "emptyNotebook": "Nothing here yet. Add highlights from the reader’s Note box, or write a new note.",
+      "removeEntry": "Remove from notebook",
+      "notFound": "This notebook does not exist or was deleted.",
+      "exportMarkdown": "Export as Markdown",
+      "exportJson": "Export as JSON"
+    },
+    "tags": {
+      "title": "Tags",
+      "rename": "Rename tag {name}",
+      "usage": "{count, plural, =0 {Unused} one {# use} other {# uses}}",
+      "mergeInto": "Merge {name} into another tag",
+      "mergePlaceholder": "Merge into…",
+      "delete": "Delete tag {name}"
+    },
+    "editor": {
+      "title": "Title",
+      "titlePlaceholder": "Title",
+      "body": "Note",
+      "bodyPlaceholder": "Write your note…",
+      "aboutBook": "About: {title}",
+      "trash": "Move to trash",
+      "trashed": "Note moved to the trash.",
+      "inTrash": "This note is in the trash.",
+      "notFound": "This note does not exist.",
+      "mode": "Editor mode",
+      "write": "Write",
+      "preview": "Preview",
+      "formattingHint": "**bold**, *italic*, - lists, > quotes, [links](https://…)",
+      "nothingToPreview": "Nothing to preview yet."
+    },
+    "passageNotFound": "This passage could not be found in the current copy of the book. The note is kept; reopen the book to check the highlight.",
+    "page": {
+      "title": "Notes",
+      "description": "Everything you have written or filed: notes on highlighted passages and your own notes, from every book. Search them, or narrow them down by notebook, tag, book, author or highlight style.",
+      "filters": "Filters",
+      "searchPlaceholder": "Search notes and quoted passages",
+      "kind": "Kind",
+      "kinds": {
+        "all": "Everything",
+        "highlight": "Passage notes",
+        "note": "Standalone notes"
+      },
+      "notebook": "Notebook",
+      "anyNotebook": "Any notebook",
+      "tag": "Tag",
+      "anyTag": "Any tag",
+      "book": "Book",
+      "anyBook": "Any book",
+      "author": "Author",
+      "anyAuthor": "Any author",
+      "style": "Highlight style",
+      "anyStyle": "Any style",
+      "passageNotFoundOnly": "Only passages that could not be found",
+      "clear": "Clear filters",
+      "count": "{count, plural, =0 {No notes} one {# note} other {# notes}}",
+      "loadFailed": "Could not load your notes.",
+      "noMatches": "No notes match these filters.",
+      "emptyTitle": "No notes yet",
+      "emptyBody": "Select a passage while reading and choose Note, or write a standalone note here."
+    },
+    "bookPicker": {
+      "label": "About a book (optional)",
+      "placeholder": "Search your library for a book",
+      "remove": "Unlink the book",
+      "unknown": "Untitled book",
+      "searching": "Searching…"
     }
   }
 }

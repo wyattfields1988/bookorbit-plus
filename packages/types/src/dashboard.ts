@@ -8,12 +8,18 @@ export const SCROLLER_TYPE = {
   UP_NEXT_IN_SERIES: "up-next-in-series",
   RANDOM: "random",
   SMART_SCOPE: "smart-scope",
+  COLLECTION: "collection",
 } as const;
 
 export type ScrollerType = (typeof SCROLLER_TYPE)[keyof typeof SCROLLER_TYPE];
 export const SCROLLER_TYPES = Object.values(SCROLLER_TYPE) as ReadonlyArray<ScrollerType>;
 
-export const DASHBOARD_SCROLLER_BATCH_MAX = 8;
+/** Shelf types whose books come from a saved selection the user picks, rather than from a built-in rule. */
+export type SelectionScrollerType = typeof SCROLLER_TYPE.SMART_SCOPE | typeof SCROLLER_TYPE.COLLECTION;
+export type BuiltInScrollerType = Exclude<ScrollerType, SelectionScrollerType>;
+
+// Also the most shelves a dashboard can hold, so one batch request can always load a whole dashboard.
+export const DASHBOARD_SCROLLER_BATCH_MAX = 16;
 
 // The server rejects a larger per-shelf limit. Shared so the client can size a
 // multi-row shelf without guessing the ceiling it will be validated against.
@@ -49,6 +55,7 @@ export interface DashboardScrollerBatchItem {
   type: ScrollerType;
   limit: number;
   smartScopeId?: number;
+  collectionId?: number;
 }
 
 export interface DashboardScrollerBatchRequest {
@@ -75,6 +82,7 @@ export interface ScrollerConfig {
   limit: number;
   rows: number;
   smartScopeId?: number;
+  collectionId?: number;
 }
 
 export type DashboardShelfLayout = "wide" | "two-columns";

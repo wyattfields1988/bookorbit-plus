@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { formatNumber } from '@/i18n/formatters'
-import { AlertTriangle, FileSpreadsheet, FolderOpen, Pencil, Trash2 } from '@lucide/vue'
+import { AlertTriangle, ArrowUpDown, FileSpreadsheet, FolderOpen, Pencil, Trash2 } from '@lucide/vue'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import EntityNotFound from '@/components/EntityNotFound.vue'
@@ -16,6 +16,7 @@ import BookListDialogs from '@/features/book/components/list-page/BookListDialog
 import BookListToolbar from '@/features/book/components/list-page/BookListToolbar.vue'
 import { useBookListPage } from '@/features/book/composables/useBookListPage'
 import { COLLECTION_DEFAULT_SORT } from '@/features/book/lib/sort-defaults'
+import ArrangeCollectionDialog from '@/features/collection/components/ArrangeCollectionDialog.vue'
 import EditCollectionDialog from '@/features/collection/components/EditCollectionDialog.vue'
 import { useCollections } from '@/features/collection/composables/useCollections'
 import { canMutateCollection } from '@/features/collection/lib/collection-access'
@@ -112,6 +113,16 @@ function closeCollectionEditor() {
   editCollectionOpen.value = false
 }
 
+const arrangeOpen = ref(false)
+
+function openArrange() {
+  arrangeOpen.value = true
+}
+
+function closeArrange() {
+  arrangeOpen.value = false
+}
+
 const hasPageMenu = computed(() => (isCollectionOwner.value && collection.value !== undefined) || page.canExport)
 
 interface HeaderFact {
@@ -197,6 +208,8 @@ defineOptions({ name: 'CollectionView' })
       @deleted="handleCollectionDeleted"
     />
 
+    <ArrangeCollectionDialog v-if="collection && isCollectionOwner" :open="arrangeOpen" :collection="collection" @close="closeArrange" />
+
     <ConfirmDialog
       :open="confirmDeleteOpen"
       :title="t('components.browseHeader.menu.deleteCollection')"
@@ -234,10 +247,24 @@ defineOptions({ name: 'CollectionView' })
             <Pencil :size="14" class="text-muted-foreground" aria-hidden="true" />
             {{ t('common.edit') }}
           </button>
+          <button
+            v-if="isCollectionOwner && collection"
+            type="button"
+            data-testid="arrange-books-button"
+            :class="cn(outlineButton, 'hidden md:inline-flex')"
+            @click="openArrange"
+          >
+            <ArrowUpDown :size="14" class="text-muted-foreground" aria-hidden="true" />
+            {{ t('views.collection.arrangeBooks') }}
+          </button>
           <BrowsePageMenu v-if="hasPageMenu" :name="collection?.name ?? t('views.collection.title')">
             <DropdownMenuItem v-if="isCollectionOwner && collection" class="md:hidden" @click="openCollectionEditor">
               <Pencil :size="14" class="mr-2" />
               {{ t('views.collection.editCollection') }}
+            </DropdownMenuItem>
+            <DropdownMenuItem v-if="isCollectionOwner && collection" class="md:hidden" @click="openArrange">
+              <ArrowUpDown :size="14" class="mr-2" />
+              {{ t('views.collection.arrangeBooks') }}
             </DropdownMenuItem>
             <DropdownMenuItem v-if="page.canExport" @click="page.openMetadataExport">
               <FileSpreadsheet :size="14" class="mr-2" />

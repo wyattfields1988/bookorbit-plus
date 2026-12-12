@@ -9,6 +9,8 @@ export interface ShortcutHandlers {
   closePanel: () => void
   goToStart: () => void
   goToEnd: () => void
+  /** switch between Reading and Annotation mode. */
+  toggleMode?: () => void
 }
 
 const INTERACTIVE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
@@ -46,6 +48,11 @@ export function useReaderKeyboardShortcuts(handlers: ShortcutHandlers, options: 
       case 'm':
         e.preventDefault()
         handlers.cycleFooterMode()
+        break
+      case 'a':
+        if (!handlers.toggleMode) break
+        e.preventDefault()
+        handlers.toggleMode()
         break
       case 'Escape':
         e.preventDefault()

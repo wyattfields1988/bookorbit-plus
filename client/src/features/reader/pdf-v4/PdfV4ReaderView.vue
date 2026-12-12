@@ -208,7 +208,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="fixed inset-0 overflow-hidden bg-background text-foreground">
+  <div class="reading-shell reading-shell--pdf fixed inset-0 overflow-hidden bg-background text-foreground">
     <div v-if="documentError" class="absolute inset-0 flex items-center justify-center p-6">
       <div class="max-w-sm text-center">
         <p class="mb-2 text-sm font-medium text-foreground">{{ t('reader.pdf.openError') }}</p>

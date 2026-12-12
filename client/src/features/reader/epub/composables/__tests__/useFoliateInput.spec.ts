@@ -148,6 +148,32 @@ describe('useFoliateInput', () => {
     input.cleanup()
   })
 
+  it('passes Escape and the reader shortcuts up from the book page, but not ordinary typing', () => {
+    const view: ViewLike = { prev: vi.fn<() => void>(), next: vi.fn<() => void>(), getBoundingClientRect: () => ({ left: 0, width: 100 }) as DOMRect }
+    const input = useFoliateInput(() => view, undefined, vi.fn<() => void>(), vi.fn<() => void>())
+    const doc = makeDocTarget()
+    input.attachIframeClicks(doc)
+    const seen: string[] = []
+    const listener = (e: KeyboardEvent) => {
+      seen.push(e.key)
+      if (e.key === 'Escape') e.preventDefault()
+    }
+    document.addEventListener('keydown', listener)
+
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    doc.dispatchEvent(escape)
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }))
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }))
+    doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }))
+
+    expect(seen).toEqual(['Escape', 'a', '?'])
+    expect(escape.defaultPrevented).toBe(true)
+
+    document.removeEventListener('keydown', listener)
+    input.cleanup()
+  })
+
   it('preserves native touch gestures while adjusting an active text selection', () => {
     vi.useFakeTimers()
 

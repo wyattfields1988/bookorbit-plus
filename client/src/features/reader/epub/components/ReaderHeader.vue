@@ -18,6 +18,7 @@ import {
   PinOff,
   Search,
   Settings,
+  NotebookPen,
 } from '@lucide/vue'
 import { useMediaQuery } from '@vueuse/core'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -38,6 +39,10 @@ const props = defineProps<{
   isMediaOverlay?: boolean
   isPinned?: boolean
   showTapZones?: boolean
+  /** Reading or Annotation mode. */
+  readerMode?: 'reading' | 'annotation'
+  /** on narrow screens in Annotation mode the notes live in a drawer opened from here. */
+  showNotesButton?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -53,6 +58,8 @@ const emit = defineEmits<{
   startTts: []
   togglePin: []
   toggleTapZones: []
+  toggleMode: []
+  openNotes: []
 }>()
 
 const { isFullscreen } = useFullscreen()
@@ -94,8 +101,8 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
 
 <template>
   <header
-    class="z-50 flex h-10 shrink-0 items-center gap-1 border-b border-border bg-background/90 px-2 backdrop-blur-md sm:h-11 sm:px-3"
-    :class="props.isPinned ? 'relative' : 'absolute inset-x-0 top-0'"
+    data-reader-band="top"
+    class="absolute inset-x-0 top-0 z-50 flex h-10 shrink-0 items-center gap-1 border-b border-border bg-background/90 px-2 backdrop-blur-md sm:h-11 sm:px-3"
   >
     <!-- Left button group -->
     <div class="flex items-center gap-1 shrink-0">
@@ -108,7 +115,7 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
         <TooltipContent>{{ t('reader.header.goBack') }}</TooltipContent>
       </Tooltip>
 
-      <div class="viewer-sep" />
+      <div class="viewer-sep max-sm:hidden" />
 
       <Tooltip>
         <TooltipTrigger as-child>
@@ -134,6 +141,35 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
         </TooltipTrigger>
         <TooltipContent>{{ t('reader.header.toggleBookmark') }}</TooltipContent>
       </Tooltip>
+
+      <Tooltip>
+        <TooltipTrigger as-child>
+          <button
+            class="viewer-btn"
+            :class="props.readerMode === 'annotation' ? '!bg-muted !text-primary' : ''"
+            :aria-label="t('reader.mode.annotation')"
+            :aria-pressed="props.readerMode === 'annotation'"
+            data-reader-mode-toggle
+            @click="emit('toggleMode')"
+          >
+            <NotebookPen :size="18" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{{
+          props.readerMode === 'annotation' ? t('reader.mode.switchToReading') : t('reader.mode.switchToAnnotation')
+        }}</TooltipContent>
+      </Tooltip>
+
+      <!-- Phones get this button in the bottom bar instead, where there is room and it is in thumb reach. -->
+      <button
+        v-if="props.showNotesButton"
+        class="viewer-btn max-sm:hidden"
+        :aria-label="t('reader.notesPanel.open')"
+        data-reader-notes-open
+        @click="emit('openNotes')"
+      >
+        <FileText :size="18" />
+      </button>
     </div>
 
     <p class="hidden min-w-0 flex-1 truncate text-center font-serif text-sm font-medium text-muted-foreground sm:block">{{ chapterTitle }}</p>
@@ -154,7 +190,7 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
         <TooltipTrigger as-child>
           <button
             class="viewer-btn"
-            :class="props.isTtsActive ? '!text-primary' : ''"
+            :class="[props.isTtsActive ? '!text-primary' : '', props.peekMode ? 'max-sm:hidden' : '']"
             :aria-label="props.isMediaOverlay ? t('reader.header.listenWithNarration') : t('reader.header.listenWithTts')"
             @click="emit('startTts')"
           >
@@ -194,7 +230,7 @@ function getFooterModeTooltip(mode: 0 | 1 | 2): string {
       <Tooltip>
         <TooltipTrigger as-child>
           <button
-            class="viewer-btn"
+            class="viewer-btn max-sm:hidden"
             :aria-label="isFullscreen ? t('reader.header.exitFullscreen') : t('reader.header.enterFullscreen')"
             @click="emit('toggleFullscreen')"
           >

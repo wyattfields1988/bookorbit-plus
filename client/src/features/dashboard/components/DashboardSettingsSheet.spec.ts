@@ -58,6 +58,13 @@ vi.mock('@/features/smart-scope/composables/useSmartScopes', () => ({
   })),
 }))
 
+vi.mock('@/features/collection/composables/useCollections', () => ({
+  useCollections: () => ({
+    collections: ref<unknown[]>([]),
+    fetchCollections: vi.fn<() => Promise<void>>(),
+  }),
+}))
+
 vi.mock('@/features/library/composables/useLibraries', () => ({
   useLibraries: () => ({
     libraries: librariesRef,

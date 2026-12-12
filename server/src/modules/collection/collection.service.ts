@@ -13,6 +13,7 @@ import { LibraryService } from '../library/library.service';
 import { AchievementEventsService, ACHIEVEMENT_EVENT_COLLECTION_CREATED } from '../achievement/achievement-events.service';
 import { CollectionBooksDto } from './dto/collection-books.dto';
 import { CreateCollectionDto } from './dto/create-collection.dto';
+import { MoveCollectionBookDto } from './dto/move-collection-book.dto';
 import { ReorderCollectionsDto } from './dto/reorder-collections.dto';
 import { UpdateCollectionDto } from './dto/update-collection.dto';
 import { CollectionRepository } from './collection.repository';
@@ -272,6 +273,27 @@ export class CollectionService {
     }
   }
 
+  async moveBook(id: number, dto: MoveCollectionBookDto, user: RequestUser): Promise<void> {
+    const event = 'collection.move_book';
+    const startedAt = Date.now();
+    const beforeBookId = dto.beforeBookId ?? null;
+    this.logger.log(
+      `[${event}] [start] collectionId=${id} userId=${user.id} bookId=${dto.bookId} beforeBookId=${beforeBookId ?? 'end'} - move book started`,
+    );
+    try {
+      await this.getWritableCollectionOrThrow(id, user);
+      const outcome = await this.collectionRepo.moveBook(id, dto.bookId, beforeBookId);
+      if (outcome === 'not-member') throw new NotFoundException('Book is not in this collection');
+      this.logger.log(`[${event}] [end] collectionId=${id} durationMs=${Date.now() - startedAt} - move book completed`);
+    } catch (error) {
+      const { errorClass, errorMessage } = this.buildErrorLogFields(error);
+      this.logger.warn(
+        `[${event}] [fail] collectionId=${id} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - move book failed`,
+      );
+      throw error;
+    }
+  }
+
   async getBooks(id: number, user: RequestUser, page: number, size: number, collapseSeries?: boolean, q?: string): Promise<BooksPage> {
     return this.queryBooks(id, user, {
       sort: [{ field: 'collectionOrder', dir: 'asc' }],
@@ -302,6 +324,29 @@ export class CollectionService {
       );
       throw error;
     }
+  }
+
+  /**
+   * Book IDs for a dashboard shelf, in the collection's own order. `dashboardLibraryIds` is the
+   * dashboard's resolved library scope, so the shelf agrees with every other row about which
+   * libraries are in play; content filters still apply on top of it.
+   */
+  async findDashboardShelfBookIds(
+    id: number,
+    user: RequestUser,
+    limit: number,
+    dashboardLibraryIds: number[],
+  ): Promise<{ bookIds: number[]; total: number }> {
+    await this.getReadableCollectionOrThrow(id, user);
+    const timeZone = resolveTimeZone((user.settings as { timezone?: unknown } | undefined)?.timezone, 'UTC');
+    const viewerWhere = this.queryBuilder.buildWhere(undefined, {
+      accessibleLibraryIds: dashboardLibraryIds,
+      userId: user.id,
+      timeZone,
+      contentFilters: user.isSuperuser ? undefined : user.contentFilters,
+    });
+    const { bookIds, total } = await this.collectionRepo.findBookIdsPage(id, dashboardLibraryIds, 0, limit, viewerWhere);
+    return { bookIds, total };
   }
 
   async queryJumpBuckets(id: number, user: RequestUser, query: JumpBucketsQuery): Promise<JumpBucketsResponse> {

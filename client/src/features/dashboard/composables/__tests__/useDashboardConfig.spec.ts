@@ -266,6 +266,65 @@ describe('useDashboardConfig', () => {
     expect(storedConfig()).toEqual({ scrollers: scrollers.value, shelfLayout: 'wide' })
   })
 
+  it('keeps a collection shelf with its collection and drops a stray id on other shelf types', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        { id: '1', type: 'collection', label: 'Classic Science Fiction', enabled: true, order: 1, limit: 20, collectionId: '7' },
+        { id: '2', type: 'recently-added', label: 'Recently Added', enabled: true, order: 2, limit: 20, collectionId: 7 },
+      ]),
+    )
+
+    const { useDashboardConfig } = await import('../useDashboardConfig')
+    const { scrollers } = useDashboardConfig()
+
+    expect(scrollers.value).toEqual([
+      { id: '1', type: 'collection', label: 'Classic Science Fiction', enabled: true, order: 1, limit: 20, rows: 1, collectionId: 7 },
+      { id: '2', type: 'recently-added', label: 'Recently Added', enabled: true, order: 2, limit: 20, rows: 1 },
+    ])
+  })
+
+  it('prunes shelves that reference deleted collections, including ones with no collection', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify([
+        { id: '1', type: 'collection', label: 'Gone', enabled: true, order: 1, limit: 20, collectionId: 3 },
+        { id: '2', type: 'collection', label: 'Classic Science Fiction', enabled: true, order: 2, limit: 20, collectionId: 7 },
+        { id: '3', type: 'collection', label: 'Collection', enabled: true, order: 3, limit: 20 },
+        { id: '4', type: 'smart-scope', label: 'Unread', enabled: true, order: 4, limit: 20, smartScopeId: 3 },
+      ]),
+    )
+
+    const { useDashboardConfig } = await import('../useDashboardConfig')
+    const { scrollers, pruneDeletedCollectionScrollers } = useDashboardConfig()
+
+    pruneDeletedCollectionScrollers([7])
+
+    expect(scrollers.value).toEqual([
+      { id: '2', type: 'collection', label: 'Classic Science Fiction', enabled: true, order: 1, limit: 20, rows: 1, collectionId: 7 },
+      { id: '4', type: 'smart-scope', label: 'Unread', enabled: true, order: 2, limit: 20, rows: 1, smartScopeId: 3 },
+    ])
+    expect(storedConfig()).toEqual({ scrollers: scrollers.value, shelfLayout: 'wide' })
+  })
+
+  it('allows up to 16 shelves', async () => {
+    const stored = Array.from({ length: 20 }, (_, index) => ({
+      id: String(index + 1),
+      type: 'recently-added',
+      label: 'Recently Added',
+      enabled: true,
+      order: index + 1,
+      limit: 20,
+    }))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
+
+    const { useDashboardConfig } = await import('../useDashboardConfig')
+    const { scrollers, MAX_SCROLLERS } = useDashboardConfig()
+
+    expect(MAX_SCROLLERS).toBe(16)
+    expect(scrollers.value).toHaveLength(16)
+  })
+
   it('falls back to defaults when stored JSON is malformed', async () => {
     localStorage.setItem(STORAGE_KEY, '{bad json')
 

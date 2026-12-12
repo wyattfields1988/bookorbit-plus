@@ -87,6 +87,8 @@ export interface HubAccess {
 
 export interface HubFilters {
   access?: HubAccess;
+  /** only these highlights (notebooks show their own selection). */
+  ids?: number[];
   bookId?: number;
   colors?: string[];
   styles?: string[];
@@ -227,6 +229,16 @@ export class AnnotationRepository {
       .where(and(eq(annotations.id, annotationId), ...this.baseConditions(bookId, userId)))
       .limit(1);
     return row ?? null;
+  }
+
+  /** the live highlight a client created with this id, whichever book it belongs to. */
+  async findByClientId(userId: number, clientId: string): Promise<AnnotationWithCfi | null> {
+    const [match] = await this.db
+      .select({ id: annotations.id, bookId: annotations.bookId })
+      .from(annotations)
+      .where(and(eq(annotations.userId, userId), eq(annotations.clientId, clientId), isNull(annotations.deletedAt)))
+      .limit(1);
+    return match ? this.findById(match.bookId, match.id, userId) : null;
   }
 
   async findPaginated(
@@ -430,10 +442,10 @@ export class AnnotationRepository {
     bookId: number,
     annotationId: number,
     userId: number,
-    data: Partial<Pick<NewAnnotation, 'note' | 'color' | 'style'>>,
-    options: { starred?: boolean } = {},
+    data: Partial<Pick<NewAnnotation, 'note' | 'color' | 'style' | 'styleId'>>,
+    options: { starred?: boolean; baseVersion?: number } = {},
   ): Promise<AnnotationWithCfi | null> {
-    const contentChanged = data.note !== undefined || data.color !== undefined || data.style !== undefined;
+    const contentChanged = data.note !== undefined || data.color !== undefined || data.style !== undefined || data.styleId !== undefined;
     const bumpVersion = options.starred === undefined || contentChanged;
     const [row] = await this.db
       .update(annotations)
@@ -444,7 +456,15 @@ export class AnnotationRepository {
         ...(options.starred !== undefined && { starredAt: starredAtValue(options.starred) }),
         updatedAt: sql`now()`,
       })
-      .where(and(eq(annotations.id, annotationId), ...this.baseConditions(bookId, userId)))
+      .where(
+        and(
+          eq(annotations.id, annotationId),
+          ...this.baseConditions(bookId, userId),
+          // optimistic concurrency. A stale baseVersion matches no row; the caller tells
+          // a conflict from a missing highlight by reading it back.
+          ...(options.baseVersion !== undefined ? [eq(annotations.version, options.baseVersion)] : []),
+        ),
+      )
       .returning();
     if (!row) return null;
     return this.findById(bookId, annotationId, userId);
@@ -801,7 +821,8 @@ export class AnnotationRepository {
     if (ids.length === 0 || (patch.color === undefined && patch.style === undefined)) return 0;
     const result = await this.db
       .update(annotations)
-      .set({ ...patch, version: sql`${annotations.version} + 1`, contentUpdatedAt: sql`now()`, updatedAt: sql`now()` })
+      // a plain bulk recolour leaves the highlights' custom style, as a single edit does.
+      .set({ ...patch, styleId: null, version: sql`${annotations.version} + 1`, contentUpdatedAt: sql`now()`, updatedAt: sql`now()` })
       .where(and(inArray(annotations.id, ids), eq(annotations.userId, userId), isNull(annotations.deletedAt), ...this.hubAccessSql(access)))
       .returning({ id: annotations.id });
     return result.length;
@@ -821,6 +842,7 @@ export class AnnotationRepository {
   private buildHubConditions(userId: number, filters: HubFilters): SQL[] {
     const conditions: SQL[] = [eq(annotations.userId, userId), ...this.hubAccessSql(filters.access)];
     conditions.push(filters.status === 'trashed' ? isNotNull(annotations.deletedAt) : isNull(annotations.deletedAt));
+    if (filters.ids !== undefined) conditions.push(filters.ids.length > 0 ? inArray(annotations.id, filters.ids) : sql`false`);
     if (filters.bookId !== undefined) conditions.push(eq(annotations.bookId, filters.bookId));
     if (filters.colors && filters.colors.length > 0) conditions.push(inArray(annotations.color, filters.colors));
     if (filters.styles && filters.styles.length > 0) conditions.push(inArray(annotations.style, filters.styles));

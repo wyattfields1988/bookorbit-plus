@@ -213,9 +213,13 @@ export class AnnotationSyncRepository {
     >,
     ex: Executor = this.db,
   ): Promise<number> {
+    // the patch only carries fields the device actually changed (echoes of what was pushed
+    // down are filtered out before this). A device recolour wins: the highlight keeps the device's
+    // look and stops wearing its custom style, so the two never fight.
+    const deviceRestyled = patch.color !== undefined || patch.style !== undefined;
     const [row] = await ex
       .update(annotations)
-      .set({ ...patch, version: sql`${annotations.version} + 1`, updatedAt: sql`now()` })
+      .set({ ...patch, ...(deviceRestyled && { styleId: null }), version: sql`${annotations.version} + 1`, updatedAt: sql`now()` })
       .where(eq(annotations.id, annotationId))
       .returning({ version: annotations.version });
     return row.version;

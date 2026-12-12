@@ -5,6 +5,7 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import { bookMetadata, books, collectionBooks, collections } from '../../db/schema';
+import { planCollectionMove } from './collection-move.utils';
 
 type Db = NodePgDatabase<typeof schema>;
 
@@ -171,6 +172,34 @@ export class CollectionRepository {
       .where(and(eq(collectionBooks.collectionId, collectionId), inArray(books.libraryId, libraryIds), ...(extraWhere ? [extraWhere] : [])))
       .orderBy(collectionBooks.position);
     return rows.map((row) => row.bookId);
+  }
+
+  /** Moves one member before `beforeBookId`, or last when that is null. See `planCollectionMove`. */
+  async moveBook(collectionId: number, bookId: number, beforeBookId: number | null): Promise<'moved' | 'not-member'> {
+    return this.db.transaction(async (tx) => {
+      // Serialises concurrent moves in one collection so two edits cannot interleave their renumbering.
+      await tx.select({ id: collections.id }).from(collections).where(eq(collections.id, collectionId)).for('update');
+
+      const members = await tx
+        .select({ bookId: collectionBooks.bookId, position: collectionBooks.position })
+        .from(collectionBooks)
+        .where(eq(collectionBooks.collectionId, collectionId))
+        .orderBy(collectionBooks.position);
+
+      const plan = planCollectionMove(members, bookId, beforeBookId);
+      if (plan.outcome === 'not-member') return 'not-member';
+      if (plan.changes.length === 0) return 'moved';
+
+      const bookIdArray = `{${plan.changes.map((change) => change.bookId).join(',')}}`;
+      const positionArray = `{${plan.changes.map((change) => change.position).join(',')}}`;
+      await tx.execute(sql`
+        update ${collectionBooks}
+        set position = moved.position
+        from unnest(${bookIdArray}::int[], ${positionArray}::bigint[]) as moved(book_id, position)
+        where ${collectionBooks.collectionId} = ${collectionId} and ${collectionBooks.bookId} = moved.book_id
+      `);
+      return 'moved';
+    });
   }
 
   async updateDisplayOrders(userId: number, order: { id: number; displayOrder: number }[]): Promise<number> {

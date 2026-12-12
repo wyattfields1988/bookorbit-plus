@@ -216,6 +216,14 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
             keywords: 'font typeface family upload reader',
           },
           {
+            id: 'reader-highlight-styles',
+            routeName: 'settings-reader-highlight-styles',
+            labelKey: 'settings.reader.tabs.highlightStyles',
+            descriptionKey: 'settings.nav.descriptions.readerHighlightStyles',
+            icon: Highlighter,
+            keywords: 'highlight style palette underline box colour color markup annotation',
+          },
+          {
             id: 'reader-general',
             routeName: 'settings-reader-general',
             labelKey: 'settings.reader.tabs.general',

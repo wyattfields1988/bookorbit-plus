@@ -56,8 +56,8 @@ describe('useReaderMarksRefresh', () => {
     expect(annotations.load).toHaveBeenCalledWith(9, 33)
     expect(bookmarks.load).toHaveBeenCalledWith(9, 33)
     expect(deleteAnnotation.mock.calls).toEqual([['cfi-deleted']])
-    expect(addAnnotation.mock.calls).toEqual([['cfi-new', '#4ADE80', 'highlight']])
-    expect(redrawAnnotation.mock.calls).toEqual([['cfi-recolored', '#F472B6', 'underline']])
+    expect(addAnnotation.mock.calls).toEqual([['cfi-new', '#4ADE80', 'highlight', null]])
+    expect(redrawAnnotation.mock.calls).toEqual([['cfi-recolored', '#F472B6', 'underline', null]])
   })
 
   it('leaves the page as drawn when the list cannot be loaded', async () => {

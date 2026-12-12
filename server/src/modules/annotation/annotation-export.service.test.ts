@@ -98,6 +98,17 @@ describe('AnnotationExportService', () => {
     expect(anonymousRow).toMatch(/,$/);
   });
 
+  it('names the style a highlight wears in JSON, and null when it wears none', () => {
+    const definition = { schemaVersion: 1 as const, layers: [{ type: 'fill' as const, color: '#F4A340', opacity: 0.3 }] };
+    const styles = new Map([[7, { name: 'Plot clue', definition }]]);
+
+    const result = service.export([makeRow({ id: 1, styleId: 7 }), makeRow({ id: 2, styleId: null })], 'json', 'library', styles);
+
+    const parsed = JSON.parse(result.content) as Array<Record<string, unknown>>;
+    expect(parsed[0]!.highlightStyle).toEqual({ id: 7, name: 'Plot clue', definition });
+    expect(parsed[1]!.highlightStyle).toBeNull();
+  });
+
   it('renders JSON with stable fields', () => {
     const result = service.export([makeRow({ author: 'Ada Parker, Jo Reed' }), makeRow({ id: 2 })], 'json', 'library');
 

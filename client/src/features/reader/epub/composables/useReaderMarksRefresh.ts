@@ -18,19 +18,19 @@ interface ReaderMarksRefreshOptions {
   bookmarks: RefreshableBookmarks
   /** False until the first load has drawn the marks, and while a save is on its way. */
   canRefresh: () => boolean
-  addAnnotation: (cfi: string, color: string, style: string) => void
-  redrawAnnotation: (cfi: string, color: string, style: string) => void
+  addAnnotation: (cfi: string, color: string, style: string, styleId?: number | null) => void
+  redrawAnnotation: (cfi: string, color: string, style: string, styleId?: number | null) => void
   deleteAnnotation: (cfi: string) => void
 }
 
 const REFRESH_INTERVAL_MS = 15_000
 
-type Drawn = Map<string, { color: string; style: string }>
+type Drawn = Map<string, { color: string; style: string; styleId: number | null }>
 
 function drawn(annotations: Annotation[]): Drawn {
   const map: Drawn = new Map()
   for (const annotation of annotations) {
-    if (annotation.cfi) map.set(annotation.cfi, { color: annotation.color, style: annotation.style })
+    if (annotation.cfi) map.set(annotation.cfi, { color: annotation.color, style: annotation.style, styleId: annotation.styleId ?? null })
   }
   return map
 }
@@ -57,8 +57,10 @@ export function useReaderMarksRefresh(options: ReaderMarksRefreshOptions) {
       }
       for (const [cfi, mark] of after) {
         const previous = before.get(cfi)
-        if (!previous) options.addAnnotation(cfi, mark.color, mark.style)
-        else if (previous.color !== mark.color || previous.style !== mark.style) options.redrawAnnotation(cfi, mark.color, mark.style)
+        if (!previous) options.addAnnotation(cfi, mark.color, mark.style, mark.styleId)
+        else if (previous.color !== mark.color || previous.style !== mark.style || previous.styleId !== mark.styleId) {
+          options.redrawAnnotation(cfi, mark.color, mark.style, mark.styleId)
+        }
       }
     } finally {
       running = false

@@ -1,0 +1,115 @@
+/* The reading area: the text lives in one rectangle that nothing is drawn over. The bars sit in
+   bands reserved above and below it whether they are showing or not, so a bar never covers the
+   first or last line and showing or hiding one never moves the text. The bands include the
+   phone's safe areas (status bar, camera cut-out, rounded corners, gesture bar). Docked panels
+   set --rd-panel-left / --rd-panel-right to narrow the area instead of floating over it. */
+.reading-shell {
+  --rd-bar-top: 2.5rem;
+  --rd-bar-bottom: 2.5rem;
+  --rd-band-pad: 0.5rem;
+  --rd-safe-top: env(safe-area-inset-top, 0px);
+  --rd-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --rd-safe-left: env(safe-area-inset-left, 0px);
+  --rd-safe-right: env(safe-area-inset-right, 0px);
+  --rd-top: calc(var(--rd-bar-top) + var(--rd-safe-top));
+  --rd-bottom: calc(var(--rd-bar-bottom) + var(--rd-safe-bottom));
+  --rd-left: calc(var(--rd-safe-left) + var(--rd-panel-left, 0px));
+  --rd-right: calc(var(--rd-safe-right) + var(--rd-panel-right, 0px));
+}
+
+@media (min-width: 640px) {
+  .reading-shell {
+    --rd-bar-top: 2.75rem;
+    --rd-bar-bottom: 2.75rem;
+    --rd-band-pad: 0.75rem;
+  }
+}
+
+/* Touch screens: 44 px buttons need a slightly taller bar. */
+@media (pointer: coarse) {
+  .reading-shell {
+    --rd-bar-top: 3rem;
+    --rd-bar-bottom: 3rem;
+  }
+
+  .reading-shell .viewer-btn,
+  [data-reader-touch] .viewer-btn,
+  [data-reader-touch] button.w-8.h-8 {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+/* Comic reader: taller bars of its own, and its controls already carry their own padding. */
+.reading-shell--comic {
+  --rd-bar-top: 3rem;
+  --rd-bar-bottom: 3rem;
+  --rd-band-pad: 0px;
+}
+
+@media (min-width: 640px) {
+  .reading-shell--comic {
+    --rd-bar-bottom: 3.5rem;
+  }
+}
+
+/* PDF reader: the toolbar sits above the pages in the normal flow, so only the phone's safe
+   areas need reserving around the whole reader. */
+.reading-shell--pdf {
+  padding: var(--rd-safe-top) var(--rd-safe-right) var(--rd-safe-bottom) var(--rd-safe-left);
+}
+
+.reading-area {
+  position: absolute;
+  top: var(--rd-top);
+  right: var(--rd-right);
+  bottom: var(--rd-bottom);
+  left: var(--rd-left);
+}
+
+/* Tapping an empty band brings the bars back. */
+.reading-band {
+  position: absolute;
+}
+
+/* The bars and their bands run between docked panels, never under them. */
+.reading-band,
+.reading-shell [data-reader-band] {
+  right: var(--rd-panel-right, 0px);
+  left: var(--rd-panel-left, 0px);
+}
+
+.reading-band--top {
+  top: 0;
+  height: var(--rd-top);
+}
+
+.reading-band--bottom {
+  bottom: 0;
+  height: var(--rd-bottom);
+}
+
+.reading-shell [data-reader-band='top'] {
+  height: var(--rd-top);
+  padding-top: var(--rd-safe-top);
+  padding-right: max(var(--rd-band-pad), var(--rd-safe-right));
+  padding-left: max(var(--rd-band-pad), var(--rd-safe-left));
+}
+
+.reading-shell [data-reader-band='bottom'] {
+  height: var(--rd-bottom);
+  padding-right: max(var(--rd-band-pad), var(--rd-safe-right));
+  padding-bottom: var(--rd-safe-bottom);
+  padding-left: max(var(--rd-band-pad), var(--rd-safe-left));
+}
+
+/* Phones with touch: full-size buttons, so the spacing between them gives a little instead. */
+@media (pointer: coarse) and (max-width: 639px) {
+  .reading-shell {
+    --rd-band-pad: 0.25rem;
+  }
+
+  .reading-shell [data-reader-band] > div {
+    gap: 0.125rem;
+  }
+}

@@ -93,4 +93,25 @@ describe('useVisibility', () => {
     expect(visibility.footerVisible.value).toBe(false)
     wrapper.unmount()
   })
+
+  it('keeps the bars shown while pinned for Annotation mode and releases them again', async () => {
+    vi.useFakeTimers()
+    const { visibility, wrapper } = mountVisibility()
+
+    visibility.setPinned(true)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(visibility.isPinned.value).toBe(true)
+    expect(visibility.headerVisible.value).toBe(true)
+    expect(visibility.footerVisible.value).toBe(true)
+
+    visibility.setPinned(true)
+    expect(visibility.isPinned.value).toBe(true)
+
+    visibility.setPinned(false)
+    expect(visibility.isPinned.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(visibility.headerVisible.value).toBe(false)
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
 })

@@ -160,8 +160,8 @@ function handleStartReading() {
   emit('startReading')
 }
 
-function handleHighlightAction(color: string, style: string) {
-  void highlights.applyHighlight(color, style)
+function handleHighlightAction(color: string, style: string, styleId?: number) {
+  void highlights.applyHighlight(color, style, undefined, styleId)
 }
 
 function handleHighlightNote() {
@@ -171,6 +171,9 @@ function handleHighlightNote() {
 function handleHighlightNoteText(value: string) {
   highlights.noteText.value = value
 }
+
+// unsaved PDF note text is kept in this browser per highlight until saved.
+const pdfNoteDraftKey = computed(() => `bookorbit:note-draft:pdf:${highlights.overlappingAnnotationId.value ?? 'selection'}`)
 
 function handleHighlightSaveNote(note: string) {
   void highlights.saveNote(note)
@@ -396,8 +399,9 @@ onUnmounted(() => {
 
 <template>
   <div class="flex h-full min-h-0 flex-col overflow-hidden bg-background" @mousemove="handleReaderActivity" @pointerdown="handleReaderActivity">
+    <!-- a hidden toolbar keeps its space, so the pages never jump when it comes back. -->
     <PdfReaderToolbar
-      v-show="headerVisible"
+      :class="headerVisible ? '' : 'invisible'"
       :current-page-start="pageRange.start"
       :current-page-end="pageRange.end"
       :page-label="pageLabel"
@@ -565,6 +569,10 @@ onUnmounted(() => {
       :selectedText="highlights.selectedText.value"
       :modelValue="highlights.noteText.value"
       :saving="highlights.isSaving.value"
+      :annotationId="highlights.overlappingAnnotationId.value"
+      :autosave="highlights.autosaveNote"
+      :draftKey="pdfNoteDraftKey"
+      :linksForNew="false"
       @update:modelValue="handleHighlightNoteText"
       @save="handleHighlightSaveNote"
       @cancel="handleHighlightCancelNote"

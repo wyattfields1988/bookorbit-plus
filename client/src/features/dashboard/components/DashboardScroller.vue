@@ -1,13 +1,27 @@
 <script setup lang="ts">
-import { computed, ref, useAttrs } from 'vue'
+import { computed, onBeforeUnmount, ref, useAttrs } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
-import { Aperture, BookMarked, BookmarkPlus, ChevronLeft, ChevronRight, Headphones, ListOrdered, RefreshCw, Shuffle, Sparkles } from '@lucide/vue'
+import {
+  Aperture,
+  BookMarked,
+  BookmarkPlus,
+  ChevronLeft,
+  ChevronRight,
+  Headphones,
+  Library,
+  ListOrdered,
+  Plus,
+  RefreshCw,
+  Shuffle,
+  Sparkles,
+} from '@lucide/vue'
 
 import type { BookCard, ConcreteBookMediaKind, CoverAspectRatio, ScrollerType } from '@bookorbit/types'
 import BookCoverCard from '@/features/book/components/BookCoverCard.vue'
 import BookQuickView from '@/features/book/components/BookQuickView.vue'
 import AddToCollectionSheet from '@/features/collection/components/AddToCollectionSheet.vue'
+import { useCollections } from '@/features/collection/composables/useCollections'
 import DeleteBookDialog from '@/features/book/components/DeleteBookDialog.vue'
 import { useDashboardScroller } from '../composables/useDashboardScroller'
 import { useDeleteBook } from '@/features/book/composables/useDeleteBook'
@@ -24,6 +38,7 @@ const props = defineProps<{
   limit?: number
   rows?: number
   smartScopeId?: number
+  collectionId?: number
 }>()
 
 const attrs = useAttrs()
@@ -40,7 +55,16 @@ const { books, loading, error, refresh } = useDashboardScroller(
   props.type,
   shelfBookLimit(props.limit ?? DEFAULT_BOOKS_PER_ROW, shelfRows.value),
   props.smartScopeId,
+  props.collectionId,
 )
+
+const collectionRoute = computed(() => (props.type === 'collection' && props.collectionId ? `/collection/${props.collectionId}` : null))
+
+const { onBookMembershipChanged } = useCollections()
+const { off: stopMembershipListener } = onBookMembershipChanged((changedCollectionId) => {
+  if (props.type === 'collection' && changedCollectionId === props.collectionId) void refresh()
+})
+onBeforeUnmount(stopMembershipListener)
 
 const bands = computed(() => chunkIntoBands(books.value, shelfRows.value))
 
@@ -57,6 +81,7 @@ const typeIcon = computed(() => {
   if (props.type === 'up-next-in-series') return ListOrdered
   if (props.type === 'recently-added') return Sparkles
   if (props.type === 'smart-scope') return Aperture
+  if (props.type === 'collection') return Library
   return Shuffle
 })
 
@@ -178,8 +203,18 @@ function coverAnimationDelay(index: number): string {
         <template v-else-if="type === 'up-next-in-series'">{{ t('dashboard.scroller.empty.upNextInSeries') }}</template>
         <template v-else-if="type === 'recently-added'">{{ t('dashboard.scroller.empty.recentlyAdded') }}</template>
         <template v-else-if="type === 'smart-scope'">{{ t('dashboard.scroller.empty.smartScope') }}</template>
+        <template v-else-if="type === 'collection'">{{ t('dashboard.scroller.empty.collection') }}</template>
         <template v-else>{{ t('dashboard.scroller.empty.default') }}</template>
       </p>
+      <RouterLink
+        v-if="collectionRoute"
+        :to="collectionRoute"
+        data-testid="shelf-add-books"
+        class="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        <Plus :size="14" />
+        {{ t('dashboard.scroller.addBooks') }}
+      </RouterLink>
     </div>
 
     <!-- Books rows -->

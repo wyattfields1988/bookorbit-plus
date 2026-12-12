@@ -51,6 +51,10 @@ const props = defineProps<{
   canReset?: boolean
   toolbarPinnedByDefault: boolean
   toolbarPinned: boolean
+  /** The Simple highlights default; omitted where the reader has no styled highlights. */
+  simpleHighlights?: boolean
+  /** The system high-contrast mode forces Simple highlights on. */
+  forcedColors?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -58,7 +62,14 @@ const emit = defineEmits<{
   reset: []
   'update:toolbarPinnedByDefault': [pinned: boolean]
   toggleToolbarPin: []
+  'update:simpleHighlights': [value: boolean]
 }>()
+
+const simpleHighlightsLabelId = `reader-simple-highlights-${useId()}`
+
+function setSimpleHighlights(value: boolean) {
+  emit('update:simpleHighlights', value)
+}
 
 const COLUMN_MIN = 1
 const COLUMN_MAX = 10
@@ -773,6 +784,21 @@ const cardBaseClass =
         />
         <p class="mt-2 text-xs leading-snug text-muted-foreground">
           {{ t('reader.settings.pageSpreadsHint') }}
+        </p>
+      </div>
+
+      <div v-if="props.simpleHighlights !== undefined" class="border-t border-border px-4 py-3.5">
+        <div class="flex items-center justify-between gap-3">
+          <span :id="simpleHighlightsLabelId" class="text-[13px] font-medium text-foreground">{{ t('reader.settings.simpleHighlights') }}</span>
+          <ToggleSwitch
+            :model-value="props.simpleHighlights || props.forcedColors === true"
+            :disabled="props.forcedColors === true"
+            :aria-labelledby="simpleHighlightsLabelId"
+            @update:model-value="setSimpleHighlights"
+          />
+        </div>
+        <p class="mt-2 text-xs leading-snug text-muted-foreground">
+          {{ props.forcedColors ? t('reader.settings.simpleHighlightsForced') : t('reader.settings.simpleHighlightsHint') }}
         </p>
       </div>
     </div>

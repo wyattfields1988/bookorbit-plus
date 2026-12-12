@@ -56,6 +56,7 @@ function makeService() {
     removeBooks: vi.fn(),
     findBookIdsPage: vi.fn(),
     findAllBookIds: vi.fn(),
+    moveBook: vi.fn(),
     buildReadableMembershipWhere: vi.fn(),
   };
 
@@ -489,6 +490,72 @@ describe('CollectionService', () => {
 
       expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith(selection, expect.objectContaining({ id: 1 }));
       expect(collectionRepo.addBooks).toHaveBeenCalledWith(10, [10, 11, 12]);
+    });
+  });
+
+  describe('moveBook', () => {
+    it('moves a book for the owner, treating a missing target as the end', async () => {
+      const { service, collectionRepo } = makeService();
+      collectionRepo.findById.mockResolvedValue([makeCollection({ userId: 1 })]);
+      collectionRepo.moveBook.mockResolvedValue('moved');
+
+      await expect(service.moveBook(10, { bookId: 5 }, makeUser())).resolves.toBeUndefined();
+      await expect(service.moveBook(10, { bookId: 5, beforeBookId: 2 }, makeUser())).resolves.toBeUndefined();
+
+      expect(collectionRepo.moveBook).toHaveBeenNthCalledWith(1, 10, 5, null);
+      expect(collectionRepo.moveBook).toHaveBeenNthCalledWith(2, 10, 5, 2);
+    });
+
+    it("refuses to reorder someone else's collection, even a public one", async () => {
+      const { service, collectionRepo } = makeService();
+      collectionRepo.findById.mockResolvedValue([makeCollection({ userId: 2, isPublic: true })]);
+
+      await expect(service.moveBook(10, { bookId: 5 }, makeUser({ id: 1 }))).rejects.toThrow(ForbiddenException);
+      expect(collectionRepo.moveBook).not.toHaveBeenCalled();
+    });
+
+    it('reports a book or target that is not in the collection as not found', async () => {
+      const { service, collectionRepo } = makeService();
+      collectionRepo.findById.mockResolvedValue([makeCollection({ userId: 1 })]);
+      collectionRepo.moveBook.mockResolvedValue('not-member');
+
+      await expect(service.moveBook(10, { bookId: 99, beforeBookId: 2 }, makeUser())).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('findDashboardShelfBookIds', () => {
+    it("returns the owner's collection books in collection order, scoped to the dashboard libraries and content filters", async () => {
+      const { service, collectionRepo, queryBuilder } = makeService();
+      const user = makeUser();
+      collectionRepo.findById.mockResolvedValue([makeCollection({ userId: 1 })]);
+      collectionRepo.findBookIdsPage.mockResolvedValue({ bookIds: [5, 2, 9], total: 3, page: 0, size: 20 });
+      queryBuilder.buildWhere.mockReturnValue('viewer-where');
+
+      await expect(service.findDashboardShelfBookIds(10, user, 20, [100, 200])).resolves.toEqual({ bookIds: [5, 2, 9], total: 3 });
+
+      expect(queryBuilder.buildWhere).toHaveBeenCalledWith(undefined, {
+        accessibleLibraryIds: [100, 200],
+        userId: 1,
+        timeZone: 'UTC',
+        contentFilters: EMPTY_CONTENT_FILTER_RULES,
+      });
+      expect(collectionRepo.findBookIdsPage).toHaveBeenCalledWith(10, [100, 200], 0, 20, 'viewer-where');
+    });
+
+    it("refuses another user's private collection without reading its books", async () => {
+      const { service, collectionRepo } = makeService();
+      collectionRepo.findById.mockResolvedValue([makeCollection({ userId: 2, isPublic: false })]);
+
+      await expect(service.findDashboardShelfBookIds(10, makeUser({ id: 1 }), 20, [100])).rejects.toThrow(ForbiddenException);
+      expect(collectionRepo.findBookIdsPage).not.toHaveBeenCalled();
+    });
+
+    it('reports a deleted collection as not found', async () => {
+      const { service, collectionRepo } = makeService();
+      collectionRepo.findById.mockResolvedValue([]);
+
+      await expect(service.findDashboardShelfBookIds(10, makeUser(), 20, [100])).rejects.toThrow(NotFoundException);
+      expect(collectionRepo.findBookIdsPage).not.toHaveBeenCalled();
     });
   });
 

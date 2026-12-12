@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { HighlightStyleService } from '../highlight-style/highlight-style.service';
 
 import type {
   AnnotationDeviceSyncInfo,
@@ -52,6 +53,7 @@ export class AnnotationHubService {
     private readonly libraryService: LibraryService,
     private readonly bookService: BookService,
     private readonly koreaderDevices: KoreaderDeviceDirectoryService,
+    private readonly highlightStyles?: HighlightStyleService,
   ) {}
 
   /**
@@ -112,6 +114,17 @@ export class AnnotationHubService {
       ).filter((entry) => entry.count > 0),
     };
     return { items: items.map((row) => this.toHubItem(row)), total, page, pageSize, stats };
+  }
+
+  /**
+   * live highlights by id, in the order given, as the hub shows them (book, jump file and
+   * position included). Highlights the user cannot see, or that are in the trash, are left out.
+   */
+  async itemsByIds(user: RequestUser, ids: number[]): Promise<AnnotationHubItem[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.annotationRepo.findHubAll(user.id, { status: 'active', ids, access: await this.access(user) }, ids.length);
+    const byId = new Map(rows.map((row) => [row.id, this.toHubItem(row)]));
+    return ids.map((id) => byId.get(id)).filter((item): item is AnnotationHubItem => item !== undefined);
   }
 
   /** Total annotations the hub lists by default; trashed rows are excluded. */
@@ -253,7 +266,9 @@ export class AnnotationHubService {
     this.logger.log(
       `[annotation.export] [end] userId=${userId} format=${format} rows=${rows.length} scope="${sanitizeLogValue(scopeLabel)}" - annotations exported`,
     );
-    return this.exportService.export(rows, format, scopeLabel);
+    const styleIds = rows.map((row) => row.styleId).filter((id): id is number => id != null);
+    const styles = this.highlightStyles && styleIds.length > 0 ? await this.highlightStyles.describeStylesForExport(user, styleIds) : new Map();
+    return this.exportService.export(rows, format, scopeLabel, styles);
   }
 
   async syncDetail(user: RequestUser, annotationId: number): Promise<AnnotationSyncDetail> {

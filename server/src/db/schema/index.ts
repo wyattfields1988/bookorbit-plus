@@ -20,6 +20,8 @@ export * from './series';
 export * from './metadata';
 export * from './narrators';
 export * from './scanner';
+export * from './highlight-styles';
+export * from './study-notes';
 export * from './reader';
 export * from './oidc';
 export * from './opds';

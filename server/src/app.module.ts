@@ -37,6 +37,8 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { HealthModule } from './modules/health/health.module';
 import { AppSettingsModule } from './modules/app-settings/app-settings.module';
 import { CollectionModule } from './modules/collection/collection.module';
+import { HighlightStyleModule } from './modules/highlight-style/highlight-style.module';
+import { StudyNotesModule } from './modules/study-notes/study-notes.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CbzModule } from './modules/reader/cbz/cbz.module';
 import { DjvuModule } from './modules/reader/djvu/djvu.module';
@@ -179,6 +181,8 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     CatalogModule,
     CoverModule,
     CollectionModule,
+    HighlightStyleModule,
+    StudyNotesModule,
     SmartScopeModule,
     ScannerModule,
     MetadataModule,

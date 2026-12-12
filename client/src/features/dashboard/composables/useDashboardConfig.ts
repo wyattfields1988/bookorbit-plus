@@ -1,13 +1,20 @@
 import { computed, ref, watch } from 'vue'
 
-import { SCROLLER_TYPES, type DashboardShelfConfig, type DashboardShelfLayout, type ScrollerConfig, type ScrollerType } from '@bookorbit/types'
+import {
+  DASHBOARD_SCROLLER_BATCH_MAX,
+  SCROLLER_TYPES,
+  type DashboardShelfConfig,
+  type DashboardShelfLayout,
+  type ScrollerConfig,
+  type ScrollerType,
+} from '@bookorbit/types'
 import { useAuth } from '@/features/auth/composables/useAuth'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { api } from '@/lib/api'
 import { normalizeShelfRows } from '../lib/shelf-rows'
 
 const STORAGE_KEY = 'bookorbit:dashboard:config'
-const MAX_SCROLLERS = 8
+const MAX_SCROLLERS = DASHBOARD_SCROLLER_BATCH_MAX
 
 export const SHELF_LAYOUT = {
   WIDE: 'wide',
@@ -40,6 +47,7 @@ export const SCROLLER_LABELS: Record<ScrollerType, string> = {
   'recently-added': 'Recently Added',
   random: 'Discover Something New',
   'smart-scope': 'Smart Scope',
+  collection: 'Collection',
 }
 
 /** Stored configs can name shelves this client no longer has; those are dropped on read and never written back. */
@@ -77,7 +85,7 @@ function normalizePositiveNumber(value: unknown, fallback: number): number {
   return fallback
 }
 
-function normalizeSmartScopeId(value: unknown): number | undefined {
+function normalizePositiveId(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value
   if (typeof value === 'string') {
     const parsed = Number(value)
@@ -100,7 +108,8 @@ function normalizeScroller(value: unknown, index: number): ScrollerConfig | null
 
   const type = raw.type as ScrollerType
   const label = typeof raw.label === 'string' && raw.label.trim().length > 0 ? raw.label.trim() : SCROLLER_LABELS[type]
-  const smartScopeId = type === 'smart-scope' ? normalizeSmartScopeId(raw.smartScopeId) : undefined
+  const smartScopeId = type === 'smart-scope' ? normalizePositiveId(raw.smartScopeId) : undefined
+  const collectionId = type === 'collection' ? normalizePositiveId(raw.collectionId) : undefined
 
   return {
     id: normalizeId(raw.id, String(index + 1)),
@@ -111,6 +120,7 @@ function normalizeScroller(value: unknown, index: number): ScrollerConfig | null
     limit: normalizePositiveNumber(raw.limit, 20),
     rows: normalizeShelfRows(raw.rows),
     ...(smartScopeId === undefined ? {} : { smartScopeId }),
+    ...(collectionId === undefined ? {} : { collectionId }),
   }
 }
 
@@ -157,7 +167,8 @@ function areScrollersEqual(left: ScrollerConfig[], right: ScrollerConfig[]): boo
       scroller.order === other.order &&
       scroller.limit === other.limit &&
       scroller.rows === other.rows &&
-      scroller.smartScopeId === other.smartScopeId
+      scroller.smartScopeId === other.smartScopeId &&
+      scroller.collectionId === other.collectionId
     )
   })
 }
@@ -247,19 +258,31 @@ export function useDashboardConfig() {
     save()
   }
 
-  function pruneDeletedSmartScopeScrollers(validSmartScopeIds: readonly number[]) {
-    const validIds = new Set(validSmartScopeIds.filter((id) => Number.isFinite(id) && id > 0))
+  function pruneScrollersOfType(
+    type: 'smart-scope' | 'collection',
+    referencedId: (scroller: ScrollerConfig) => number | undefined,
+    validIds: readonly number[],
+  ) {
+    const valid = new Set(validIds.filter((id) => Number.isFinite(id) && id > 0))
     const next = scrollers.value
       .filter((scroller) => {
-        if (scroller.type !== 'smart-scope') return true
-        if (!scroller.smartScopeId) return false
-        return validIds.has(scroller.smartScopeId)
+        if (scroller.type !== type) return true
+        const id = referencedId(scroller)
+        return id !== undefined && valid.has(id)
       })
       .map((scroller, index) => ({ ...scroller, order: index + 1 }))
 
     if (areScrollersEqual(scrollers.value, next)) return
     scrollers.value = next
     save()
+  }
+
+  function pruneDeletedSmartScopeScrollers(validSmartScopeIds: readonly number[]) {
+    pruneScrollersOfType('smart-scope', (scroller) => scroller.smartScopeId, validSmartScopeIds)
+  }
+
+  function pruneDeletedCollectionScrollers(validCollectionIds: readonly number[]) {
+    pruneScrollersOfType('collection', (scroller) => scroller.collectionId, validCollectionIds)
   }
 
   function reset() {
@@ -276,6 +299,7 @@ export function useDashboardConfig() {
     saveShelfSettings,
     addScroller,
     pruneDeletedSmartScopeScrollers,
+    pruneDeletedCollectionScrollers,
     reset,
     MAX_SCROLLERS,
   }

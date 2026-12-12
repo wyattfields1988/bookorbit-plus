@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
+import type { HighlightStyleExport } from '../highlight-style/highlight-style.service';
+
 import type { HubAnnotationRow } from './annotation.repository';
 
 export type AnnotationExportFormat = 'md' | 'csv' | 'json';
@@ -21,7 +23,12 @@ function paragraphs(text: string): string[] {
 
 @Injectable()
 export class AnnotationExportService {
-  export(rows: HubAnnotationRow[], format: AnnotationExportFormat, scopeLabel: string): AnnotationExportResult {
+  export(
+    rows: HubAnnotationRow[],
+    format: AnnotationExportFormat,
+    scopeLabel: string,
+    styles: ReadonlyMap<number, HighlightStyleExport> = new Map(),
+  ): AnnotationExportResult {
     const stamp = new Date().toISOString().slice(0, 10);
     const safeScope =
       scopeLabel
@@ -37,7 +44,7 @@ export class AnnotationExportService {
     }
     if (format === 'json') {
       return {
-        content: this.toJson(rows),
+        content: this.toJson(rows, styles),
         contentType: 'application/json; charset=utf-8',
         filename: `${safeScope}-annotations-${stamp}.json`,
       };
@@ -106,7 +113,7 @@ export class AnnotationExportService {
     return lines.join('\r\n');
   }
 
-  private toJson(rows: HubAnnotationRow[]): string {
+  private toJson(rows: HubAnnotationRow[], styles: ReadonlyMap<number, HighlightStyleExport>): string {
     return JSON.stringify(
       rows.map((row) => ({
         id: row.id,
@@ -118,6 +125,8 @@ export class AnnotationExportService {
         note: row.note,
         color: row.color,
         style: row.style,
+        // the reusable style the highlight wears (color/style above are its device fallback).
+        highlightStyle: row.styleId != null && styles.has(row.styleId) ? { id: row.styleId, ...styles.get(row.styleId)! } : null,
         origin: row.origin,
         page: row.pageno,
         cfi: row.cfi,

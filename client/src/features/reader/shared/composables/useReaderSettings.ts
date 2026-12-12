@@ -139,6 +139,12 @@ function sanitizeEpubPartialSettings(settings: unknown): Partial<EpubReaderSetti
   if (settings.fixedLayoutSpread === 'auto' || settings.fixedLayoutSpread === 'none') {
     out.fixedLayoutSpread = settings.fixedLayoutSpread
   }
+  if (settings.readerMode === 'reading' || settings.readerMode === 'annotation') {
+    out.readerMode = settings.readerMode
+  }
+  if (typeof settings.simpleHighlights === 'boolean') {
+    out.simpleHighlights = settings.simpleHighlights
+  }
 
   return out
 }

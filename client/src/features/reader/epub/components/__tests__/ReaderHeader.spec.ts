@@ -164,4 +164,15 @@ describe('ReaderHeader', () => {
 
     expect(wrapper.find('button[aria-label="Listen with TTS"]').exists()).toBe(false)
   })
+
+  it('switches modes from the bar and keeps phone-only space savings', async () => {
+    const wrapper = mountHeader({ readerMode: 'annotation', showNotesButton: true })
+    const toggle = wrapper.get('[data-reader-mode-toggle]')
+    expect(toggle.attributes('aria-pressed')).toBe('true')
+    await toggle.trigger('click')
+    expect(wrapper.emitted('toggleMode')).toHaveLength(1)
+
+    expect(wrapper.get('[data-reader-notes-open]').classes()).toContain('max-sm:hidden')
+    expect(wrapper.get('button[aria-label="Enter fullscreen"]').classes()).toContain('max-sm:hidden')
+  })
 })

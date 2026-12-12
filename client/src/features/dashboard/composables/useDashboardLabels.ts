@@ -31,6 +31,7 @@ const SHELF_NAME_KEYS: Record<ScrollerType, ShelfNameKey> = {
   'up-next-in-series': 'upNextInSeries',
   random: 'random',
   'smart-scope': 'smartScope',
+  collection: 'collection',
 }
 
 export function useDashboardLabels() {
@@ -44,13 +45,19 @@ export function useDashboardLabels() {
     return t(`dashboard.settings.shelfNames.${SHELF_NAME_KEYS[type]}`)
   }
 
-  // A Smart Scope shelf is titled with the user's own scope name, which is content and stays
-  // untranslated. Every other shelf resolves from its type: the persisted `label` predates
-  // localization and holds a fixed English string that would survive a language change.
+  // Smart Scope and Collection shelves are titled with the user's own name for them, which is
+  // content and stays untranslated. Every other shelf resolves from its type: the persisted `label`
+  // predates localization and holds a fixed English string that would survive a language change.
   function shelfTitle(scroller: ScrollerConfig): string {
-    if (scroller.type !== 'smart-scope') return shelfTypeName(scroller.type)
-    const smartScopeName = scroller.smartScopeId ? scroller.label.trim() : ''
-    return smartScopeName || shelfTypeName('smart-scope')
+    if (scroller.type === 'smart-scope') {
+      const smartScopeName = scroller.smartScopeId ? scroller.label.trim() : ''
+      return smartScopeName || shelfTypeName('smart-scope')
+    }
+    if (scroller.type === 'collection') {
+      const collectionName = scroller.collectionId ? scroller.label.trim() : ''
+      return collectionName || shelfTypeName('collection')
+    }
+    return shelfTypeName(scroller.type)
   }
 
   return { widgetName, shelfTypeName, shelfTitle }

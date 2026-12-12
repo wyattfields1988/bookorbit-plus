@@ -55,6 +55,12 @@ export function useVisibility(initiallyPinned = false) {
     }
   }
 
+  /** Keeps the bars shown (or releases them) without toggling, for Annotation mode. */
+  function setPinned(pinned: boolean) {
+    if (isPinned.value === pinned) return
+    togglePinned()
+  }
+
   function showHeader() {
     if (isVisibilityLocked) {
       headerVisible.value = true
@@ -110,5 +116,5 @@ export function useVisibility(initiallyPinned = false) {
 
   onUnmounted(clearHideTimer)
 
-  return { headerVisible, footerVisible, isPinned, handleMiddleTap, togglePinned, showHeader, showFooter, hideOverlays, setVisibilityLock }
+  return { headerVisible, footerVisible, isPinned, handleMiddleTap, togglePinned, setPinned, showHeader, showFooter, hideOverlays, setVisibilityLock }
 }

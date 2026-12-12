@@ -39,17 +39,17 @@ function mockSuccessfulBatch(books: unknown[], failed = false): void {
   })
 }
 
-function batchBody(): { items: Array<{ id: string; type: string; limit: number; smartScopeId?: number }> } {
+function batchBody(): { items: Array<{ id: string; type: string; limit: number; smartScopeId?: number; collectionId?: number }> } {
   const init = mockApi.mock.calls.at(-1)?.[1]
   return JSON.parse(String(init?.body))
 }
 
-function mountComposable(type: ScrollerType, limit = 20, smartScopeId?: number) {
+function mountComposable(type: ScrollerType, limit = 20, smartScopeId?: number, collectionId?: number) {
   let result!: ReturnType<typeof useDashboardScroller>
   mount(
     defineComponent({
       setup() {
-        result = useDashboardScroller(type, limit, smartScopeId)
+        result = useDashboardScroller(type, limit, smartScopeId, collectionId)
         return () => null
       },
     }),
@@ -92,6 +92,15 @@ describe('useDashboardScroller', () => {
     await flushPromises()
 
     expect(batchBody().items).toEqual([{ id: expect.any(String), type: 'smart-scope', limit: 30, smartScopeId: 99 }])
+  })
+
+  it('includes collectionId only for collection requests', async () => {
+    mockSuccessfulBatch([])
+    mountComposable('collection', 25, 99, 7)
+
+    await flushPromises()
+
+    expect(batchBody().items).toEqual([{ id: expect.any(String), type: 'collection', limit: 25, collectionId: 7 }])
   })
 
   it.each([

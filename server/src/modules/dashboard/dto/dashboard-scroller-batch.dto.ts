@@ -36,6 +36,11 @@ export class DashboardScrollerBatchItemDto {
   @IsInt()
   @Min(1)
   smartScopeId?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  collectionId?: number;
 }
 
 export class DashboardScrollerBatchDto {

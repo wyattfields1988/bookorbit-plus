@@ -8,6 +8,20 @@ export interface AnnotationPatch {
   note?: string | null
   color?: string
   style?: string
+  /** wear this highlight style (null leaves it). */
+  styleId?: number | null
+}
+
+export interface AnnotationCreate {
+  cfi: string
+  bookFileId?: number
+  text: string
+  color: string
+  style: string
+  note?: string | null
+  chapterTitle?: string | null
+  styleId?: number
+  clientId?: string
 }
 
 async function send(path: string, init?: RequestInit): Promise<Response | null> {
@@ -47,10 +61,7 @@ export function useAnnotations() {
     annotations.value = await res.json()
   }
 
-  async function create(
-    bookId: number,
-    data: { cfi: string; bookFileId?: number; text: string; color: string; style: string; note?: string | null; chapterTitle?: string | null },
-  ): Promise<Annotation | null> {
+  async function create(bookId: number, data: AnnotationCreate): Promise<Annotation | null> {
     const res = await send(`/api/v1/books/${bookId}/annotations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -58,7 +69,8 @@ export function useAnnotations() {
     })
     if (!res?.ok) return null
     const created: Annotation = await res.json()
-    annotations.value = [...annotations.value, created]
+    // A retried create (same clientId) answers with the highlight it already made.
+    annotations.value = [...annotations.value.filter((annotation) => annotation.id !== created.id), created]
     return created
   }
 

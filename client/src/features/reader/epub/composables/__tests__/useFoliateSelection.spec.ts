@@ -74,6 +74,8 @@ describe('useFoliateSelection', () => {
         x: 100,
         y: 130,
         showBelow: true,
+        anchorTop: 90,
+        anchorBottom: 120,
       },
     })
 

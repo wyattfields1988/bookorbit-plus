@@ -54,7 +54,7 @@ async function flushBatch(): Promise<void> {
   }
 }
 
-function requestScroller(type: ScrollerType, limit: number, smartScopeId?: number): Promise<DashboardScrollerBatchResult> {
+function requestScroller(type: ScrollerType, limit: number, smartScopeId?: number, collectionId?: number): Promise<DashboardScrollerBatchResult> {
   return new Promise((resolve, reject) => {
     requestSequence += 1
     pendingRequests.push({
@@ -63,6 +63,7 @@ function requestScroller(type: ScrollerType, limit: number, smartScopeId?: numbe
         type,
         limit,
         ...(type === 'smart-scope' && smartScopeId ? { smartScopeId } : {}),
+        ...(type === 'collection' && collectionId ? { collectionId } : {}),
       },
       resolve,
       reject,
@@ -71,7 +72,7 @@ function requestScroller(type: ScrollerType, limit: number, smartScopeId?: numbe
   })
 }
 
-export function useDashboardScroller(type: ScrollerType, limit = 20, smartScopeId?: number) {
+export function useDashboardScroller(type: ScrollerType, limit = 20, smartScopeId?: number, collectionId?: number) {
   const books = ref<BookCard[]>([])
   const loading = ref(true)
   const error = ref(false)
@@ -80,7 +81,7 @@ export function useDashboardScroller(type: ScrollerType, limit = 20, smartScopeI
     loading.value = true
     error.value = false
     try {
-      const result = await requestScroller(type, limit, smartScopeId)
+      const result = await requestScroller(type, limit, smartScopeId, collectionId)
       books.value = result.books
       error.value = result.failed
     } catch {

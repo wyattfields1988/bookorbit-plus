@@ -460,6 +460,7 @@ export class BookConsolidationRepository {
     await tx.execute(sql`update bookmarks set book_id = ${k}, updated_at = now() where book_id = ${s}`);
 
     await tx.execute(sql`update book_journal_entries set book_id = ${k} where book_id = ${s}`);
+    await tx.execute(sql`update study_notes set book_id = ${k}, updated_at = now(), version = version + 1 where book_id = ${s}`);
 
     // Client-generated ids, so one correction can sit on both books; the newer client edit wins.
     // Revisions are re-drawn after the commit, under the writers' lock (BookMergeEffectsService).
@@ -615,6 +616,7 @@ export class BookConsolidationRepository {
           or exists (select 1 from bookmarks where book_id = ${bookId})
           or exists (select 1 from story_edits where book_id = ${bookId})
           or exists (select 1 from book_journal_entries where book_id = ${bookId})
+          or exists (select 1 from study_notes where book_id = ${bookId})
           or exists (select 1 from user_book_notes where book_id = ${bookId})
           or exists (select 1 from user_book_ratings where book_id = ${bookId})
           or exists (select 1 from collection_books where book_id = ${bookId})

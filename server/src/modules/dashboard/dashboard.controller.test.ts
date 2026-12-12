@@ -61,10 +61,20 @@ describe('DashboardController', () => {
       const mockResult = [{ id: 101 }];
       dashboardService.getScroller.mockResolvedValue(mockResult);
 
-      const result = await controller.getScroller('up-next-in-series', 33, 0, user);
+      const result = await controller.getScroller('up-next-in-series', 33, 0, user, 0);
 
-      expect(dashboardService.getScroller).toHaveBeenCalledWith('up-next-in-series', user, 33, 0);
+      expect(dashboardService.getScroller).toHaveBeenCalledWith('up-next-in-series', user, 33, 0, 0);
       expect(result).toEqual(mockResult);
+    });
+
+    it('getScroller passes the collection id through for a collection shelf', async () => {
+      const { controller, dashboardService } = makeController();
+      const user = makeUser({ id: 7 });
+      dashboardService.getScroller.mockResolvedValue({ books: [], total: 0 });
+
+      await controller.getScroller('collection', 20, 0, user, 12);
+
+      expect(dashboardService.getScroller).toHaveBeenCalledWith('collection', user, 20, 0, 12);
     });
 
     it('getScrollers delegates the bounded batch to dashboardService', async () => {

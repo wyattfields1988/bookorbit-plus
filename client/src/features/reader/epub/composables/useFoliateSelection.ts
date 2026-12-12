@@ -1,8 +1,17 @@
+/** Where the selection toolbar goes; anchorTop/anchorBottom are the selection edges so it can pick a side once it knows its own height. */
+export interface PopupPosition {
+  x: number
+  y: number
+  showBelow: boolean
+  anchorTop?: number
+  anchorBottom?: number
+}
+
 export interface SelectionDetail {
   text: string
   cfi: string | null
   range: Range | null
-  popupPosition: { x: number; y: number; showBelow: boolean }
+  popupPosition: PopupPosition
 }
 
 export function useFoliateSelection(getView: () => unknown) {
@@ -58,7 +67,12 @@ export function useFoliateSelection(getView: () => unknown) {
     const content = contents?.[0]
     const selectionCfi = content ? (view?.getCFI?.(content.index, range) ?? null) : null
 
-    onTextSelected?.({ text, cfi: selectionCfi, range: range.cloneRange(), popupPosition: { x: clampedX, y: popupY, showBelow } })
+    onTextSelected?.({
+      text,
+      cfi: selectionCfi,
+      range: range.cloneRange(),
+      popupPosition: { x: clampedX, y: popupY, showBelow, anchorTop: selectionTop, anchorBottom: selectionBottom },
+    })
   }
 
   function scheduleSelection(doc: Document, delay: number) {

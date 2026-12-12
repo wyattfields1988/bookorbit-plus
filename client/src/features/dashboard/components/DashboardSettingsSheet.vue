@@ -7,6 +7,7 @@ import type { ScrollerConfig, ScrollerType, WidgetConfig } from '@bookorbit/type
 import { formatList } from '@/i18n/formatters'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useSmartScopes } from '@/features/smart-scope/composables/useSmartScopes'
+import { useCollections } from '@/features/collection/composables/useCollections'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { DEFAULT_SCROLLERS, SCROLLER_LABELS, SHELF_LAYOUT, useDashboardConfig, type DashboardShelfLayout } from '../composables/useDashboardConfig'
@@ -24,6 +25,10 @@ const { isDemoRestrictedAccount } = usePermissions()
 const { scrollers, shelfLayout, syncAcrossSessions, saveShelfSettings, MAX_SCROLLERS } = useDashboardConfig()
 const { widgets, libraryIds, saveWidgets, saveLibraryScope, DEFAULT_WIDGETS } = useDashboardWidgets()
 const { smartScopes, fetchSmartScopes } = useSmartScopes()
+const { collections, fetchCollections } = useCollections()
+// Shelves show only the user's own collections: a public collection someone else owns can change
+// or disappear under them, and the add-to-collection sheet already scopes to owned ones.
+const ownCollections = computed(() => collections.value.filter((collection) => collection.isOwner))
 const { libraries, fetchLibraries } = useLibraries()
 const { widgetName, shelfTypeName } = useDashboardLabels()
 
@@ -65,6 +70,7 @@ watch(
       libraryIdsDraft.value = libraryIds.value ? [...libraryIds.value] : null
       libraryScopeOpen.value = false
       fetchSmartScopes()
+      fetchCollections()
       fetchLibraries()
     }
   },
@@ -92,6 +98,7 @@ const ALL_TYPES: ScrollerType[] = [
   'recently-added',
   'random',
   'smart-scope',
+  'collection',
 ]
 
 function addScroller() {
@@ -126,12 +133,17 @@ function removeScroller(index: number) {
 }
 
 function onTypeChange(scroller: ScrollerConfig) {
+  scroller.smartScopeId = undefined
+  scroller.collectionId = undefined
   if (scroller.type === 'smart-scope') {
     const firstSmartScope = smartScopes.value[0]
     scroller.smartScopeId = firstSmartScope?.id
     scroller.label = firstSmartScope?.name ?? 'SmartScope'
+  } else if (scroller.type === 'collection') {
+    const firstCollection = ownCollections.value[0]
+    scroller.collectionId = firstCollection?.id
+    scroller.label = firstCollection?.name ?? SCROLLER_LABELS.collection
   } else {
-    scroller.smartScopeId = undefined
     scroller.label = SCROLLER_LABELS[scroller.type]
   }
 }
@@ -139,6 +151,11 @@ function onTypeChange(scroller: ScrollerConfig) {
 function onSmartScopeChange(scroller: ScrollerConfig) {
   const smartScope = smartScopes.value.find((l) => l.id === scroller.smartScopeId)
   if (smartScope) scroller.label = smartScope.name
+}
+
+function onCollectionChange(scroller: ScrollerConfig) {
+  const collection = ownCollections.value.find((c) => c.id === scroller.collectionId)
+  if (collection) scroller.label = collection.name
 }
 
 function toggleLibraryScope() {
@@ -481,6 +498,22 @@ function handleCancel() {
                   <option v-for="smartScope in smartScopes" :key="smartScope.id" :value="smartScope.id">{{ smartScope.name }}</option>
                 </select>
                 <p v-else class="text-xs text-muted-foreground">{{ t('dashboard.settings.noSmartScopes') }}</p>
+              </div>
+
+              <!-- Collection picker (shown only when type = collection) -->
+              <div v-if="scroller.type === 'collection'" class="border-t border-border/50 px-3 pb-2.5 pt-2">
+                <label class="mb-1.5 block text-[11px] font-medium text-muted-foreground">{{ t('dashboard.settings.collection') }}</label>
+                <select
+                  v-if="ownCollections.length > 0"
+                  v-model="scroller.collectionId"
+                  data-testid="shelf-collection-picker"
+                  :aria-label="t('dashboard.settings.collection')"
+                  class="h-8 w-full appearance-none rounded-md border border-input bg-background px-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  @change="onCollectionChange(scroller)"
+                >
+                  <option v-for="collection in ownCollections" :key="collection.id" :value="collection.id">{{ collection.name }}</option>
+                </select>
+                <p v-else class="text-xs text-muted-foreground">{{ t('dashboard.settings.noCollections') }}</p>
               </div>
             </div>
           </div>

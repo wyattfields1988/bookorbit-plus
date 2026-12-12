@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 
@@ -6,6 +6,7 @@ import { PAGE_NOTE_FORMATS, type AnnotationListResponse } from '@bookorbit/types
 import type { RequestUser } from '../../common/types/request-user';
 import { BookService } from '../book/book.service';
 import { AchievementEventsService, ACHIEVEMENT_EVENT_ANNOTATION_CREATED } from '../achievement/achievement-events.service';
+import { HighlightStyleService } from '../highlight-style/highlight-style.service';
 import { DEFAULT_ANNOTATION_COLOR, DEFAULT_ANNOTATION_STYLE } from './annotation.constants';
 import { normalizeAnnotationNote } from './annotation-note.utils';
 import { AnnotationConversionService } from './annotation-conversion.service';
@@ -24,6 +25,7 @@ export class AnnotationService {
     private readonly bookService: BookService,
     private readonly achievementEvents: AchievementEventsService,
     private readonly conversionService: AnnotationConversionService,
+    private readonly highlightStyles: HighlightStyleService,
   ) {}
 
   async getAnnotations(bookId: number, user: RequestUser, readerFileId?: number): Promise<AnnotationResponseDto[]> {
@@ -85,6 +87,9 @@ export class AnnotationService {
           pdf: dto.pdf,
           page: dto.page,
           starredAt: dto.starredAt ? dto.starredAt.toISOString() : null,
+          styleId: dto.styleId,
+          clientId: dto.clientId,
+          version: dto.version,
         };
       }),
       total,
@@ -109,6 +114,12 @@ export class AnnotationService {
         throw new BadRequestException('Page annotations require a comic or DjVu book file');
       }
     }
+    // a retry of a create that already landed returns the original instead of a duplicate.
+    if (dto.clientId) {
+      const existing = await this.annotationRepo.findByClientId(user.id, dto.clientId);
+      if (existing) return AnnotationResponseDto.from(existing);
+    }
+    const highlightStyle = dto.styleId != null ? await this.highlightStyles.resolveForAnnotation(dto.styleId, user) : null;
     const startedAtMs = Date.now();
     const format = dto.pdf ? 'pdf' : dto.page ? 'page' : 'cfi';
     this.logger.log(`[annotation.create] [start] bookId=${bookId} userId=${user.id} format=${format} - create annotation started`);
@@ -117,10 +128,12 @@ export class AnnotationService {
         userId: user.id,
         bookId,
         text: dto.text,
-        color: dto.color ?? DEFAULT_ANNOTATION_COLOR,
-        style: dto.style ?? DEFAULT_ANNOTATION_STYLE,
+        color: highlightStyle?.fallbackColor ?? dto.color ?? DEFAULT_ANNOTATION_COLOR,
+        style: highlightStyle?.fallbackStyle ?? dto.style ?? DEFAULT_ANNOTATION_STYLE,
         note: normalizeAnnotationNote(dto.note),
         chapterTitle: dto.chapterTitle ?? null,
+        styleId: highlightStyle?.id ?? null,
+        clientId: dto.clientId ?? null,
       };
       const row = dto.pdf
         ? await this.annotationRepo.createPdf(
@@ -140,6 +153,11 @@ export class AnnotationService {
       );
       return AnnotationResponseDto.from(row);
     } catch (error) {
+      // Two retries racing on the same client id: the loser returns the winner's highlight.
+      if (dto.clientId) {
+        const raced = await this.annotationRepo.findByClientId(user.id, dto.clientId);
+        if (raced) return AnnotationResponseDto.from(raced);
+      }
       const errorClass = error instanceof Error ? error.constructor.name : 'UnknownError';
       this.logger.warn(
         `[annotation.create] [fail] bookId=${bookId} userId=${user.id} format=${format} durationMs=${Date.now() - startedAtMs} errorClass=${errorClass} error="${sanitizeLogValue(error instanceof Error ? error.message : 'unknown error')}" - create annotation failed`,
@@ -154,13 +172,42 @@ export class AnnotationService {
       ...(dto.note !== undefined && { note: normalizeAnnotationNote(dto.note) }),
       ...(dto.color !== undefined && { color: dto.color }),
       ...(dto.style !== undefined && { style: dto.style }),
+      ...(await this.styleChange(dto, user)),
+    };
+    const options = {
+      ...(dto.starred !== undefined && { starred: dto.starred }),
+      ...(dto.baseVersion !== undefined && { baseVersion: dto.baseVersion }),
     };
     const row =
-      dto.starred === undefined
+      Object.keys(options).length === 0
         ? await this.annotationRepo.update(bookId, annotationId, user.id, content)
-        : await this.annotationRepo.update(bookId, annotationId, user.id, content, { starred: dto.starred });
-    if (!row) throw new NotFoundException(this.notFoundMessage(bookId, annotationId));
+        : await this.annotationRepo.update(bookId, annotationId, user.id, content, options);
+    if (!row) {
+      const current = dto.baseVersion !== undefined ? await this.annotationRepo.findById(bookId, annotationId, user.id) : null;
+      if (current) {
+        throw new ConflictException({
+          message: 'This highlight was changed somewhere else first',
+          errorCode: 'VERSION_CONFLICT',
+          current: AnnotationResponseDto.from(current),
+        });
+      }
+      throw new NotFoundException(this.notFoundMessage(bookId, annotationId));
+    }
     return AnnotationResponseDto.from(row);
+  }
+
+  /**
+   * choosing a style dresses the highlight in it (its fallback fills color and style);
+   * null, or a plain color/style change, leaves the style so one look never fights another.
+   */
+  private async styleChange(dto: UpdateAnnotationDto, user: RequestUser): Promise<{ styleId?: number | null; color?: string; style?: string }> {
+    if (dto.styleId === null) return { styleId: null };
+    if (dto.styleId !== undefined) {
+      const highlightStyle = await this.highlightStyles.resolveForAnnotation(dto.styleId, user);
+      return { styleId: highlightStyle.id, color: highlightStyle.fallbackColor, style: highlightStyle.fallbackStyle };
+    }
+    if (dto.color !== undefined || dto.style !== undefined) return { styleId: null };
+    return {};
   }
 
   async deleteAnnotation(bookId: number, annotationId: number, user: RequestUser): Promise<void> {

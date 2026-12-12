@@ -177,6 +177,21 @@ describe('usePdfHighlights', () => {
     unmount()
   })
 
+  it('saves a highlight in a reusable style with a retry-safe client id', async () => {
+    apiMock.mockImplementation((_input, init) =>
+      Promise.resolve(init?.method === 'POST' ? response(true, annotation({ id: 57, styleId: 7 })) : response(true, [])),
+    )
+
+    const { highlights, unmount } = mountHighlights()
+    await flushPromises()
+    await select({ pageIndex: 1, rects: [RECT], text: 'styled text' })
+    await highlights.applyHighlight('#F4A340', 'highlight', undefined, 7)
+
+    expect(postBodies()[0]).toMatchObject({ color: '#F4A340', style: 'highlight', styleId: 7, clientId: expect.any(String) })
+
+    unmount()
+  })
+
   it('saves geometry without text when the document forbids copying', async () => {
     apiMock.mockImplementation((_input, init) =>
       Promise.resolve(init?.method === 'POST' ? response(true, annotation({ id: 56 })) : response(true, [])),

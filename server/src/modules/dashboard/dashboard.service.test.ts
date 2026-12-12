@@ -49,6 +49,10 @@ function makeService() {
     executeSmartScopeBookIds: vi.fn(),
   };
 
+  const collectionService = {
+    findDashboardShelfBookIds: vi.fn(),
+  };
+
   const coverStore = { enrichCardFaces: vi.fn().mockResolvedValue(undefined) };
   const service = new DashboardService(
     dashboardRepo as never,
@@ -56,8 +60,9 @@ function makeService() {
     libraryService as never,
     smartScopeService as never,
     coverStore as never,
+    collectionService as never,
   );
-  return { service, dashboardRepo, bookReadService, libraryService, smartScopeService };
+  return { service, dashboardRepo, bookReadService, libraryService, smartScopeService, collectionService };
 }
 
 function makeFindCardsResult(idsInRowOrder: number[]) {
@@ -360,6 +365,76 @@ describe('DashboardService', () => {
     expect(result.items[0]).toMatchObject({ id: 'recent', failed: false });
     expect(result.items[0]?.books.map((book) => book.id)).toEqual([9]);
     expect(result.items[1]).toEqual({ id: 'scope', books: [], failed: true });
+  });
+
+  describe('collection shelves', () => {
+    it('rejects collection scroller calls when collectionId is missing or invalid', async () => {
+      const { service, collectionService } = makeService();
+
+      await expect(service.getScroller(ScrollerType.COLLECTION, makeUser(), 20, 0, 0)).rejects.toThrow(BadRequestException);
+      await expect(service.getScroller(ScrollerType.COLLECTION, makeUser(), 20, 0, -3)).rejects.toThrow(BadRequestException);
+
+      expect(collectionService.findDashboardShelfBookIds).not.toHaveBeenCalled();
+    });
+
+    it('returns a single collection shelf in collection order with its total, inside the dashboard library scope', async () => {
+      const { service, bookReadService, libraryService, collectionService } = makeService();
+      const user = makeUser({ id: 7, settings: { dashboardConfig: { libraryIds: [12] } } });
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([10, 12]);
+      collectionService.findDashboardShelfBookIds.mockResolvedValue({ bookIds: [30, 10, 20], total: 5 });
+      bookReadService.findCardsByBookIds.mockResolvedValue(makeFindCardsResult([10, 20, 30]));
+
+      const result = await service.getScroller(ScrollerType.COLLECTION, user, 999, 0, 4);
+
+      expect(collectionService.findDashboardShelfBookIds).toHaveBeenCalledWith(4, user, 50, [12]);
+      expect(result.books.map((book) => book.id)).toEqual([30, 10, 20]);
+      expect(result.total).toBe(5);
+    });
+
+    it('loads a collection shelf in a batch with the shared library scope', async () => {
+      const { service, bookReadService, libraryService, collectionService } = makeService();
+      const user = makeUser({ id: 8, settings: { dashboardConfig: { libraryIds: [11] } } });
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([10, 11]);
+      collectionService.findDashboardShelfBookIds.mockResolvedValue({ bookIds: [2, 1], total: 2 });
+      bookReadService.findCardsByBookIds.mockResolvedValue(makeFindCardsResult([1, 2]));
+
+      const result = await service.getScrollers({ items: [{ id: 'scifi', type: 'collection', limit: 20, collectionId: 3 }] }, user);
+
+      expect(collectionService.findDashboardShelfBookIds).toHaveBeenCalledWith(3, user, 20, [11]);
+      expect(result.items[0]).toMatchObject({ id: 'scifi', failed: false });
+      expect(result.items[0]?.books.map((book) => book.id)).toEqual([2, 1]);
+    });
+
+    it('fails only the collection shelf when the collection is gone or not readable', async () => {
+      const { service, dashboardRepo, bookReadService, libraryService, collectionService } = makeService();
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([10]);
+      dashboardRepo.findRecentlyAddedBookIds.mockResolvedValue([9]);
+      collectionService.findDashboardShelfBookIds.mockRejectedValue(new Error('No access to this collection'));
+      bookReadService.findCardsByBookIds.mockResolvedValue(makeFindCardsResult([9]));
+
+      const result = await service.getScrollers(
+        {
+          items: [
+            { id: 'recent', type: 'recently-added', limit: 20 },
+            { id: 'theirs', type: 'collection', limit: 20, collectionId: 99 },
+          ],
+        },
+        makeUser(),
+      );
+
+      expect(result.items[0]).toMatchObject({ id: 'recent', failed: false });
+      expect(result.items[1]).toEqual({ id: 'theirs', books: [], failed: true });
+    });
+
+    it('fails a batched collection shelf that names no collection', async () => {
+      const { service, libraryService, collectionService } = makeService();
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([10]);
+
+      const result = await service.getScrollers({ items: [{ id: 'broken', type: 'collection', limit: 20 }] }, makeUser());
+
+      expect(result.items[0]).toEqual({ id: 'broken', books: [], failed: true });
+      expect(collectionService.findDashboardShelfBookIds).not.toHaveBeenCalled();
+    });
   });
 
   it('rejects duplicate batch item ids', async () => {

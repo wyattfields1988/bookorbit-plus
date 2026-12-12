@@ -293,6 +293,12 @@ export const routes: RouteRecordRaw[] = [
             meta: { maxWidth: 'max-w-[82rem]', title: () => t('titles.reader.fonts') },
           },
           {
+            path: 'reader/highlight-styles',
+            name: 'settings-reader-highlight-styles',
+            component: () => import('@/features/highlight-styles/views/HighlightStylesSettings.vue'),
+            meta: { title: () => t('titles.reader.highlightStyles') },
+          },
+          {
             path: 'reader/general',
             name: 'settings-reader-general',
             component: () => import('@/features/settings/ReaderSettings.vue'),
@@ -608,6 +614,30 @@ export const routes: RouteRecordRaw[] = [
         name: 'annotations',
         component: () => import('@/features/annotations/views/AnnotationsHubView.vue'),
         meta: { titleRow: true, title: () => t('titles.annotations') },
+      },
+      {
+        path: '/notes',
+        name: 'notes',
+        component: () => import('@/features/notes/views/NotesView.vue'),
+        meta: { title: () => t('titles.notes') },
+      },
+      {
+        path: '/notebooks',
+        name: 'notebooks',
+        component: () => import('@/features/notes/views/NotebooksView.vue'),
+        meta: { title: () => t('titles.notebooks') },
+      },
+      {
+        path: '/notebooks/:notebookId',
+        name: 'notebook-detail',
+        component: () => import('@/features/notes/views/NotebookDetailView.vue'),
+        meta: { title: () => t('titles.notebooks') },
+      },
+      {
+        path: '/notes/:noteId',
+        name: 'note-editor',
+        component: () => import('@/features/notes/views/NoteEditorView.vue'),
+        meta: { title: () => t('titles.note') },
       },
       {
         path: '/statistics',

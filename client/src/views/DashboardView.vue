@@ -17,12 +17,14 @@ import { SHELF_LAYOUT, useDashboardConfig } from '@/features/dashboard/composabl
 import { useDashboardLabels } from '@/features/dashboard/composables/useDashboardLabels'
 import { useOnboardingTour } from '@/features/onboarding/composables/useOnboardingTour'
 import { useSmartScopes } from '@/features/smart-scope/composables/useSmartScopes'
+import { useCollections } from '@/features/collection/composables/useCollections'
 
 const { t } = useI18n()
 const { hasPermission } = usePermissions()
 const { user } = useAuth()
 const { libraries, loading: librariesLoading, loaded: librariesLoaded, error: librariesError, fetchLibraries } = useLibraries()
-const { scrollers, shelfLayout, pruneDeletedSmartScopeScrollers } = useDashboardConfig()
+const { scrollers, shelfLayout, pruneDeletedSmartScopeScrollers, pruneDeletedCollectionScrollers } = useDashboardConfig()
+const { collections, loaded: collectionsLoaded, fetchCollections } = useCollections()
 const { shelfTitle } = useDashboardLabels()
 const { maybeStartTour } = useOnboardingTour()
 const { smartScopes, loaded: smartScopesLoaded, fetchSmartScopes } = useSmartScopes()
@@ -43,16 +45,18 @@ interface DashboardShelf {
   rows: number
   type: ScrollerType
   smartScopeId?: number
+  collectionId?: number
 }
 
 const shelves = computed<DashboardShelf[]>(() =>
   enabledScrollers.value.map((scroller) => ({
-    key: `${scroller.id}-${scroller.type}-${scroller.smartScopeId ?? 0}-${scroller.rows}`,
+    key: `${scroller.id}-${scroller.type}-${scroller.smartScopeId ?? 0}-${scroller.collectionId ?? 0}-${scroller.rows}`,
     title: shelfTitle(scroller),
     limit: scroller.limit,
     rows: scroller.rows,
     type: scroller.type,
     smartScopeId: scroller.smartScopeId,
+    collectionId: scroller.collectionId,
   })),
 )
 
@@ -82,6 +86,15 @@ watch(
   { immediate: true },
 )
 
+watch(
+  [collectionsLoaded, collections, scrollers],
+  ([isLoaded, allCollections]) => {
+    if (!isLoaded) return
+    pruneDeletedCollectionScrollers(allCollections.map((collection) => collection.id))
+  },
+  { immediate: true },
+)
+
 function handleRetryLibraries() {
   void fetchLibraries()
 }
@@ -97,6 +110,7 @@ function handleDashboardSettingsSaved() {
 onMounted(() => {
   void fetchLibraries()
   void fetchSmartScopes()
+  void fetchCollections()
   greetingTimer = window.setInterval(() => {
     now.value = new Date()
   }, 60_000)
@@ -170,6 +184,7 @@ onUnmounted(() => {
                 :limit="shelf.limit"
                 :rows="shelf.rows"
                 :smartScope-id="shelf.smartScopeId"
+                :collection-id="shelf.collectionId"
                 class="min-w-0 animate-fade-up"
                 :style="{ animationDelay: `${index * 100}ms` }"
               />

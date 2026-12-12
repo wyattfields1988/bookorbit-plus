@@ -20,6 +20,7 @@ import type { ReadStatus, ReadStatusSource, ReadingAttemptOrigin, ReadingAttempt
 
 import { bookFiles, books } from './books';
 import { timestamptz } from './columns';
+import { highlightStyles } from './highlight-styles';
 import { libraries } from './libraries';
 import { users } from './auth';
 
@@ -577,6 +578,11 @@ export const annotations = pgTable(
     // Server-only reader metadata. Deliberately outside `version`, which drives device push-down:
     // no device carries a star, so starring must not re-send the highlight to every device.
     starredAt: timestamp('starred_at', { withTimezone: true }),
+    // the reusable style this highlight wears, if any. color/style above stay filled with the
+    // style's device fallback. A deleted style is soft-deleted, so this keeps pointing at its definition.
+    styleId: integer('style_id').references(() => highlightStyles.id, { onDelete: 'set null' }),
+    // client-generated id so a highlight created offline can be retried without duplicating it.
+    clientId: uuid('client_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
@@ -584,6 +590,12 @@ export const annotations = pgTable(
       .$onUpdateFn(() => new Date()),
   },
   (t) => [
+    index('annotations_style_id_idx')
+      .on(t.styleId)
+      .where(sql`${t.styleId} is not null`),
+    uniqueIndex('annotations_user_client_id_uidx')
+      .on(t.userId, t.clientId)
+      .where(sql`${t.clientId} is not null`),
     index('annotations_user_id_idx').on(t.userId),
     index('annotations_user_id_id_idx').on(t.userId, t.id),
     index('annotations_user_book_idx').on(t.userId, t.bookId),

@@ -114,6 +114,12 @@ export interface AnnotationItem {
   page?: AnnotationPagePosition | null;
   /** When the reader starred it; null when not starred. Absent from servers older than stars. */
   starredAt?: string | null;
+  /** the reusable highlight style this highlight wears; color/style hold its device fallback. */
+  styleId?: number | null;
+  /** the client-generated id it was created with, if any (offline-safe retries). */
+  clientId?: string | null;
+  /** content version; send it back as baseVersion when editing to detect conflicts. */
+  version?: number;
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   IsNumber,
   IsPositive,
   IsString,
+  IsUUID,
   MaxLength,
   Min,
   Validate,
@@ -161,4 +162,15 @@ export class CreateAnnotationDto {
   @IsString()
   @MaxLength(500)
   chapterTitle?: string | null;
+
+  /** a highlight style to wear. Its device fallback fills color and style. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  styleId?: number;
+
+  /** client-generated id; sending the same one again returns the existing highlight. */
+  @IsOptional()
+  @IsUUID()
+  clientId?: string;
 }

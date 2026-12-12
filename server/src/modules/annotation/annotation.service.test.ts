@@ -1,9 +1,10 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { AchievementEventsService } from '../achievement/achievement-events.service';
 import { BookService } from '../book/book.service';
+import { HighlightStyleService } from '../highlight-style/highlight-style.service';
 import { DEFAULT_ANNOTATION_COLOR, DEFAULT_ANNOTATION_STYLE } from './annotation.constants';
 import { AnnotationConversionService } from './annotation-conversion.service';
 import { AnnotationRepository } from './annotation.repository';
@@ -72,6 +73,11 @@ async function makeService() {
     createPage: vi.fn(),
     update: vi.fn(),
     softDelete: vi.fn(),
+    findById: vi.fn(),
+    findByClientId: vi.fn().mockResolvedValue(null),
+  };
+  const highlightStyles = {
+    resolveForAnnotation: vi.fn(),
   };
   const bookService = {
     verifyBookAccess: vi.fn().mockResolvedValue(undefined),
@@ -91,6 +97,7 @@ async function makeService() {
       { provide: BookService, useValue: bookService },
       { provide: AchievementEventsService, useValue: achievementEvents },
       { provide: AnnotationConversionService, useValue: conversionService },
+      { provide: HighlightStyleService, useValue: highlightStyles },
     ],
   }).compile();
   const service = module.get(AnnotationService);
@@ -100,6 +107,7 @@ async function makeService() {
     bookService,
     conversionService,
     achievementEvents,
+    highlightStyles,
   };
 }
 
@@ -565,8 +573,10 @@ describe('AnnotationService', () => {
 
       await service.updateAnnotation(5, 10, makeUser(), { color: '#4ADE80' });
 
+      // A plain recolour also takes the highlight out of any style it wore.
       expect(annotationRepo.update).toHaveBeenCalledWith(5, 10, 1, {
         color: '#4ADE80',
+        styleId: null,
       });
       const callArg = annotationRepo.update.mock.calls[0][3];
       expect(callArg).not.toHaveProperty('note');
@@ -634,6 +644,7 @@ describe('AnnotationService', () => {
       expect(annotationRepo.update).toHaveBeenCalledWith(5, 10, 1, {
         color: '#38BDF8',
         style: 'underline',
+        styleId: null,
       });
     });
   });
@@ -1100,6 +1111,113 @@ describe('AnnotationService', () => {
 
       const filtersArg = annotationRepo.findPaginated.mock.calls[0][2];
       expect(filtersArg.colors).toBeUndefined();
+    });
+  });
+  describe('highlight styles, client ids and versions', () => {
+    const STYLE = { id: 7, fallbackColor: '#F4A340', fallbackStyle: 'highlight' };
+
+    it('dresses a new highlight in a style, taking the style fallback as its colour and style', async () => {
+      const { service, annotationRepo, highlightStyles } = await makeService();
+      highlightStyles.resolveForAnnotation.mockResolvedValue(STYLE);
+      annotationRepo.create.mockResolvedValue(makeAnnotationRow({ styleId: 7, color: '#F4A340' }));
+
+      const result = await service.createAnnotation(5, makeUser(), {
+        cfi: 'epubcfi(/6/4)',
+        text: 't',
+        color: '#000000',
+        styleId: 7,
+      } as CreateAnnotationDto);
+
+      expect(annotationRepo.create).toHaveBeenCalledWith(expect.objectContaining({ styleId: 7, color: '#F4A340', style: 'highlight' }));
+      expect(result.styleId).toBe(7);
+    });
+
+    it('returns the existing highlight when a create is retried with the same client id', async () => {
+      const { service, annotationRepo } = await makeService();
+      const clientId = '11111111-1111-4111-8111-111111111111';
+      annotationRepo.findByClientId.mockResolvedValue(makeAnnotationRow({ id: 33, clientId }));
+
+      const result = await service.createAnnotation(5, makeUser(), { cfi: 'epubcfi(/6/4)', text: 't', clientId } as CreateAnnotationDto);
+
+      expect(result.id).toBe(33);
+      expect(result.clientId).toBe(clientId);
+      expect(annotationRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('returns the winner when two retries race on one client id', async () => {
+      const { service, annotationRepo } = await makeService();
+      const clientId = '22222222-2222-4222-8222-222222222222';
+      annotationRepo.findByClientId.mockResolvedValueOnce(null).mockResolvedValueOnce(makeAnnotationRow({ id: 34, clientId }));
+      annotationRepo.create.mockRejectedValue(Object.assign(new Error('duplicate key'), { code: '23505' }));
+
+      const result = await service.createAnnotation(5, makeUser(), { cfi: 'epubcfi(/6/4)', text: 't', clientId } as CreateAnnotationDto);
+
+      expect(result.id).toBe(34);
+    });
+
+    it('switches an existing highlight into a style', async () => {
+      const { service, annotationRepo, highlightStyles } = await makeService();
+      highlightStyles.resolveForAnnotation.mockResolvedValue(STYLE);
+      annotationRepo.update.mockResolvedValue(makeAnnotationRow({ styleId: 7 }));
+
+      await service.updateAnnotation(5, 10, makeUser(), { styleId: 7 } as UpdateAnnotationDto);
+
+      expect(annotationRepo.update).toHaveBeenCalledWith(5, 10, 1, { styleId: 7, color: '#F4A340', style: 'highlight' });
+    });
+
+    it.each([
+      ['a plain colour change', { color: '#4ADE80' }, { color: '#4ADE80', styleId: null }],
+      ['a plain style change', { style: 'underline' }, { style: 'underline', styleId: null }],
+      ['an explicit null', { styleId: null }, { styleId: null }],
+    ])('leaves the style on %s', async (_label, dto, expected) => {
+      const { service, annotationRepo } = await makeService();
+      annotationRepo.update.mockResolvedValue(makeAnnotationRow());
+
+      await service.updateAnnotation(5, 10, makeUser(), dto as UpdateAnnotationDto);
+
+      expect(annotationRepo.update).toHaveBeenCalledWith(5, 10, 1, expected);
+    });
+
+    it('keeps the style when only the note changes', async () => {
+      const { service, annotationRepo } = await makeService();
+      annotationRepo.update.mockResolvedValue(makeAnnotationRow({ styleId: 7 }));
+
+      await service.updateAnnotation(5, 10, makeUser(), { note: 'a thought' } as UpdateAnnotationDto);
+
+      expect(annotationRepo.update).toHaveBeenCalledWith(5, 10, 1, { note: 'a thought' });
+    });
+
+    it('answers a stale baseVersion with a conflict that carries the current highlight', async () => {
+      const { service, annotationRepo } = await makeService();
+      annotationRepo.update.mockResolvedValue(null);
+      annotationRepo.findById.mockResolvedValue(makeAnnotationRow({ version: 4, note: 'newer' }));
+
+      const error = await service
+        .updateAnnotation(5, 10, makeUser(), { note: 'older', baseVersion: 3 } as UpdateAnnotationDto)
+        .catch((e: unknown) => e);
+
+      expect(annotationRepo.update).toHaveBeenCalledWith(5, 10, 1, { note: 'older' }, { baseVersion: 3 });
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({ errorCode: 'VERSION_CONFLICT', current: { version: 4, note: 'newer' } });
+    });
+
+    it('still answers not found for a missing highlight even with a baseVersion', async () => {
+      const { service, annotationRepo } = await makeService();
+      annotationRepo.update.mockResolvedValue(null);
+      annotationRepo.findById.mockResolvedValue(null);
+
+      await expect(service.updateAnnotation(5, 99, makeUser(), { note: 'x', baseVersion: 1 } as UpdateAnnotationDto)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('reports styleId, clientId and version in responses', async () => {
+      const { service, annotationRepo } = await makeService();
+      annotationRepo.findByBookId.mockResolvedValue([makeAnnotationRow({ styleId: 7, clientId: null, version: 5 })]);
+
+      const [item] = await service.getAnnotations(5, makeUser());
+
+      expect(item).toMatchObject({ styleId: 7, clientId: null, version: 5 });
     });
   });
 });

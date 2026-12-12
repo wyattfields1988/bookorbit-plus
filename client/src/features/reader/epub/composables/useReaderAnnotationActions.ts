@@ -1,14 +1,13 @@
 import { ref, type Ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { i18n } from '@/i18n'
-import type { Annotation, AnnotationPatch } from './useAnnotations'
+import { createUuid } from '@/lib/uuid'
+import { useNoteLibrary, type NoteLinkDraft } from '@/features/notes/composables/useNoteLibrary'
+import type { Annotation, AnnotationCreate, AnnotationPatch } from './useAnnotations'
 
 interface ReaderAnnotations {
   annotations: Ref<Annotation[]>
-  create: (
-    bookId: number,
-    data: { cfi: string; bookFileId?: number; text: string; color: string; style: string; note?: string | null; chapterTitle?: string | null },
-  ) => Promise<Annotation | null>
+  create: (bookId: number, data: AnnotationCreate) => Promise<Annotation | null>
   update: (bookId: number, id: number, data: AnnotationPatch) => Promise<Annotation | null>
   remove: (bookId: number, id: number) => Promise<boolean>
 }
@@ -29,8 +28,8 @@ interface ReaderAnnotationActionsOptions {
   chapterTitle: Ref<string | null | undefined>
   annotations: ReaderAnnotations
   selection: ReaderSelection
-  addAnnotation: (cfi: string, color: string, style: string) => void
-  redrawAnnotation: (cfi: string, color: string, style: string) => void
+  addAnnotation: (cfi: string, color: string, style: string, styleId?: number | null) => void
+  redrawAnnotation: (cfi: string, color: string, style: string, styleId?: number | null) => void
   deleteAnnotation: (cfi: string) => void
 }
 
@@ -50,6 +49,9 @@ export function useReaderAnnotationActions({
   deleteAnnotation,
 }: ReaderAnnotationActionsOptions) {
   const isSaving = ref(false)
+  const noteLibrary = useNoteLibrary()
+  /** The highlight the last save created or changed, so a new note can be filed into notebooks. */
+  let lastSavedAnnotationId: number | null = null
 
   function selectedAnnotation(): Annotation | null {
     const id = selection.overlappingAnnotationId.value
@@ -63,15 +65,17 @@ export function useReaderAnnotationActions({
 
     const updated = await annotations.update(bookId, id, data)
     if (!updated) return 'failed'
+    lastSavedAnnotationId = updated.id
     if (redraw && updated.cfi) {
-      redrawAnnotation(updated.cfi, updated.color, updated.style)
+      redrawAnnotation(updated.cfi, updated.color, updated.style, updated.styleId ?? null)
     }
     return 'saved'
   }
 
-  async function saveHighlight(color: string, style: string, note?: string): Promise<SaveOutcome> {
+  async function saveHighlight(color: string, style: string, note?: string, styleId?: number): Promise<SaveOutcome> {
     if (selection.overlappingAnnotationId.value !== null) {
-      const patch: AnnotationPatch = { color, style }
+      // Choosing a style dresses the highlight in it; a plain colour takes it out of any style.
+      const patch: AnnotationPatch = styleId != null ? { styleId } : { color, style }
       if (note !== undefined) patch.note = note
       return updateSelectedAnnotation(patch, true)
     }
@@ -87,10 +91,14 @@ export function useReaderAnnotationActions({
       style,
       note: note ?? null,
       chapterTitle: chapterTitle.value || null,
+      ...(styleId != null && { styleId }),
+      // Lets the server recognise a retry of this same highlight instead of making a second one.
+      clientId: createUuid(),
     })
     if (!created) return 'failed'
+    lastSavedAnnotationId = created.id
     if (created.cfi) {
-      addAnnotation(created.cfi, created.color, created.style)
+      addAnnotation(created.cfi, created.color, created.style, created.styleId ?? null)
     }
     return 'saved'
   }
@@ -106,9 +114,9 @@ export function useReaderAnnotationActions({
     }
   }
 
-  function handleHighlight(color: string, style: string) {
+  function handleHighlight(color: string, style: string, styleId?: number) {
     return whileSaving(async () => {
-      const outcome = await saveHighlight(color, style)
+      const outcome = await saveHighlight(color, style, undefined, styleId)
       if (outcome === 'nothing') return
       if (outcome === 'failed') toast.error(i18n.global.t('reader.toast.highlightSaveFailed'))
       selection.dismiss()
@@ -119,8 +127,9 @@ export function useReaderAnnotationActions({
     selection.openNoteDialog(selectedAnnotation()?.note ?? '')
   }
 
-  function handleSaveNote(note: string) {
+  function handleSaveNote(note: string, links: NoteLinkDraft | null = null) {
     return whileSaving(async () => {
+      lastSavedAnnotationId = null
       const outcome =
         selection.overlappingAnnotationId.value !== null
           ? await updateSelectedAnnotation({ note }, false)
@@ -128,6 +137,14 @@ export function useReaderAnnotationActions({
       if (outcome === 'failed') {
         toast.error(i18n.global.t('reader.toast.noteSaveFailed'))
         return
+      }
+      // notebooks and tags chosen before the highlight existed are filed now.
+      if (links && lastSavedAnnotationId !== null && (links.notebookIds.length > 0 || links.tags.length > 0)) {
+        try {
+          await noteLibrary.setLinks({ annotationId: lastSavedAnnotationId }, links)
+        } catch {
+          toast.error(i18n.global.t('notes.toast.linksFailed'))
+        }
       }
       if (selection.overlappingAnnotationId.value === null) selection.dismiss()
       selection.showNoteDialog.value = false
@@ -147,5 +164,11 @@ export function useReaderAnnotationActions({
     if (annotation.cfi) deleteAnnotation(annotation.cfi)
   }
 
-  return { isSaving, handleHighlight, handleOpenNoteDialog, handleSaveNote, handleDeleteAnnotation }
+  /** autosave for the note of an existing highlight; resolves false when it failed. */
+  async function autosaveNote(note: string): Promise<boolean> {
+    if (selection.overlappingAnnotationId.value === null) return false
+    return (await updateSelectedAnnotation({ note }, false)) === 'saved'
+  }
+
+  return { isSaving, handleHighlight, handleOpenNoteDialog, handleSaveNote, autosaveNote, handleDeleteAnnotation }
 }

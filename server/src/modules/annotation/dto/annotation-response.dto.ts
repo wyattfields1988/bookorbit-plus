@@ -22,6 +22,9 @@ export class AnnotationResponseDto {
   page!: AnnotationPagePosition | null;
   updatedAt!: Date | null;
   starredAt!: Date | null;
+  styleId!: number | null;
+  clientId!: string | null;
+  version!: number;
 
   static from(row: AnnotationWithCfi): AnnotationResponseDto {
     const dto = new AnnotationResponseDto();
@@ -45,6 +48,9 @@ export class AnnotationResponseDto {
     dto.createdAt = row.createdAt;
     dto.updatedAt = row.updatedAt ?? null;
     dto.starredAt = row.starredAt ?? null;
+    dto.styleId = row.styleId ?? null;
+    dto.clientId = row.clientId ?? null;
+    dto.version = row.version;
     return dto;
   }
 }
